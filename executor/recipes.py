@@ -5,7 +5,7 @@ the read-only seam: it loads a recipe + its baselines / constraints / artifacts 
 cross-KB techniques into plain dataclasses the executor acts on. It NEVER writes the KB.
 """
 from __future__ import annotations
-import os, sqlite3
+import contextlib, os, sqlite3
 from dataclasses import dataclass, field
 
 # default DB location; override with --db or $ER_RECIPES_DB
@@ -55,34 +55,34 @@ def _conn(db: str):
 
 
 def list_recipes(db: str = DEFAULT_DB, executable_only: bool = True) -> list[Recipe]:
-    con = _conn(db); cur = con.cursor()
-    where = "where r.executable=1" if executable_only else ""
-    rows = cur.execute(f"""select r.slug from recipes r {where} order by r.recipe_kind, r.slug""").fetchall()
-    con.close()
+    with contextlib.closing(_conn(db)) as con:
+        cur = con.cursor()
+        where = "where r.executable=1" if executable_only else ""
+        rows = cur.execute(f"""select r.slug from recipes r {where} order by r.recipe_kind, r.slug""").fetchall()
     return [load_recipe(s, db) for (s,) in rows]
 
 
 def load_recipe(slug: str, db: str = DEFAULT_DB) -> Recipe | None:
-    con = _conn(db); cur = con.cursor()
-    row = cur.execute("""select r.id, r.slug, r.name, r.recipe_kind, r.backend_kind, r.measured_axis,
-                                r.engine_slug, c.slug, r.summary, r.body, r.verified, r.executable
-                         from recipes r left join categories c on c.id=r.category_id
-                         where r.slug=?""", (slug,)).fetchone()
-    if not row:
-        con.close(); return None
-    rid = row[0]
-    rec = Recipe(slug=row[1], name=row[2], kind=row[3], backend=row[4], axis=row[5],
-                 engine_slug=row[6], lane=row[7], summary=row[8], body=row[9],
-                 verified=row[10], executable=row[11])
-    rec.baselines = [Baseline(*r) for r in cur.execute(
-        "select model_name,axis,bound_dir,value,unit,compat_band from recipe_baselines where recipe_id=?", (rid,))]
-    rec.constraints = [Constraint(*r) for r in cur.execute(
-        "select ctype,expr,reason from recipe_constraints where recipe_id=?", (rid,))]
-    rec.artifacts = [Artifact(*r) for r in cur.execute(
-        "select kind,ref,sha256,store_expect,resolvable_ok from recipe_artifacts where recipe_id=?", (rid,))]
-    rec.compensators = [Compensator(*r) for r in cur.execute(
-        "select step,undo_cmd,post_state,owner,compensatable from recipe_compensators where recipe_id=?", (rid,))]
-    rec.techniques = [Technique(*r) for r in cur.execute(
-        "select kb,technique_slug,technique_name,technique_cat from recipe_techniques where recipe_id=?", (rid,))]
-    con.close()
-    return rec
+    with contextlib.closing(_conn(db)) as con:
+        cur = con.cursor()
+        row = cur.execute("""select r.id, r.slug, r.name, r.recipe_kind, r.backend_kind, r.measured_axis,
+                                    r.engine_slug, c.slug, r.summary, r.body, r.verified, r.executable
+                             from recipes r left join categories c on c.id=r.category_id
+                             where r.slug=?""", (slug,)).fetchone()
+        if not row:
+            return None
+        rid = row[0]
+        rec = Recipe(slug=row[1], name=row[2], kind=row[3], backend=row[4], axis=row[5],
+                     engine_slug=row[6], lane=row[7], summary=row[8], body=row[9],
+                     verified=row[10], executable=row[11])
+        rec.baselines = [Baseline(*r) for r in cur.execute(
+            "select model_name,axis,bound_dir,value,unit,compat_band from recipe_baselines where recipe_id=?", (rid,))]
+        rec.constraints = [Constraint(*r) for r in cur.execute(
+            "select ctype,expr,reason from recipe_constraints where recipe_id=?", (rid,))]
+        rec.artifacts = [Artifact(*r) for r in cur.execute(
+            "select kind,ref,sha256,store_expect,resolvable_ok from recipe_artifacts where recipe_id=?", (rid,))]
+        rec.compensators = [Compensator(*r) for r in cur.execute(
+            "select step,undo_cmd,post_state,owner,compensatable from recipe_compensators where recipe_id=?", (rid,))]
+        rec.techniques = [Technique(*r) for r in cur.execute(
+            "select kb,technique_slug,technique_name,technique_cat from recipe_techniques where recipe_id=?", (rid,))]
+        return rec

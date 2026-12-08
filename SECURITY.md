@@ -68,4 +68,8 @@ working exploit and we'll move it to a private advisory:
 
 - https://github.com/mcp-tool-shop-org/engine-room/issues
 
-We aim to acknowledge reports promptly and will credit reporters who wish to be named.
+## Response SLA
+
+- **Initial acknowledgement:** within **48 hours** of report receipt.
+- **Triage & severity assessment:** within **5 business days**.
+- **Remediation target:** within **14 days** for critical/high issues and **30 days** for medium/low issues, with coordinated disclosure credit for reporters who wish to be named.

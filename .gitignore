@@ -15,6 +15,7 @@ _*.png
 
 # screenshot capture scratch
 app/screenshots/_gallery/
+node_modules/
 site/.astro/
 site/dist/
 site/node_modules/

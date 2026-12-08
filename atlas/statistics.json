@@ -33,7 +33,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "app",
-      "qualifyingSourceCommits": 4,
+      "qualifyingSourceCommits": 1,
       "rebaseline": null
     },
     {
@@ -59,6 +59,7 @@
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": [
+          "fuzz",
           "root",
           "tests"
         ]
@@ -68,7 +69,25 @@
       "confidence": "low",
       "highWater": null,
       "name": "executor",
-      "qualifyingSourceCommits": 6,
+      "qualifyingSourceCommits": 1,
+      "rebaseline": null
+    },
+    {
+      "breakage": {
+        "coChangesOnly": [],
+        "collapsed": false,
+        "confidence": "low",
+        "importsAndCoChanges": [],
+        "importsOnly": [
+          "tests"
+        ]
+      },
+      "cohesion": null,
+      "cohesionDropped": false,
+      "confidence": "low",
+      "highWater": null,
+      "name": "fuzz",
+      "qualifyingSourceCommits": 0,
       "rebaseline": null
     },
     {
@@ -84,7 +103,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "npm",
-      "qualifyingSourceCommits": 1,
+      "qualifyingSourceCommits": 0,
       "rebaseline": null
     },
     {
@@ -100,7 +119,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "root",
-      "qualifyingSourceCommits": 1,
+      "qualifyingSourceCommits": 0,
       "rebaseline": null
     },
     {
@@ -132,7 +151,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "tests",
-      "qualifyingSourceCommits": 2,
+      "qualifyingSourceCommits": 0,
       "rebaseline": null
     }
   ],
@@ -141,237 +160,47 @@
     "files": [
       {
         "commits": 9,
-        "lines": 118,
+        "lines": 62,
         "path": ".github/workflows/ci.yml"
       },
       {
-        "commits": 2,
-        "lines": 56,
+        "commits": 1,
+        "lines": 6,
         "path": ".github/workflows/pages.yml"
       },
       {
-        "commits": 2,
-        "lines": 82,
+        "commits": 1,
+        "lines": 4,
         "path": ".github/workflows/release.yml"
       },
       {
-        "commits": 3,
-        "lines": 21,
-        "path": ".gitignore"
+        "commits": 1,
+        "lines": 57,
+        "path": ".github/workflows/scorecard.yml"
       },
       {
-        "commits": 2,
-        "lines": 97,
+        "commits": 1,
+        "lines": 6,
         "path": "CHANGELOG.md"
       },
       {
         "commits": 1,
-        "lines": 120,
-        "path": "CONTRIBUTING.md"
-      },
-      {
-        "commits": 1,
-        "lines": 21,
-        "path": "LICENSE"
-      },
-      {
-        "commits": 1,
-        "lines": 89,
-        "path": "README.es.md"
-      },
-      {
-        "commits": 1,
-        "lines": 90,
-        "path": "README.fr.md"
-      },
-      {
-        "commits": 1,
-        "lines": 89,
-        "path": "README.hi.md"
-      },
-      {
-        "commits": 1,
-        "lines": 89,
-        "path": "README.it.md"
-      },
-      {
-        "commits": 1,
-        "lines": 89,
-        "path": "README.ja.md"
-      },
-      {
-        "commits": 5,
-        "lines": 144,
-        "path": "README.md"
-      },
-      {
-        "commits": 1,
-        "lines": 89,
-        "path": "README.pt-BR.md"
-      },
-      {
-        "commits": 1,
-        "lines": 90,
-        "path": "README.zh.md"
-      },
-      {
-        "commits": 3,
-        "lines": 52,
+        "lines": 2,
         "path": "SCORECARD.md"
       },
       {
-        "commits": 3,
-        "lines": 79,
-        "path": "SECURITY.md"
-      },
-      {
-        "commits": 2,
-        "lines": 91,
-        "path": "SHIP_GATE.md"
-      },
-      {
-        "commits": 2,
-        "lines": 47,
-        "path": "app/README.md"
-      },
-      {
         "commits": 1,
-        "lines": 36,
-        "path": "app/build.mjs"
-      },
-      {
-        "commits": 2,
-        "lines": 370,
-        "path": "app/data.js"
-      },
-      {
-        "commits": 5,
-        "lines": 2416,
+        "lines": 2,
         "path": "app/dist/control-panel.html"
       },
       {
-        "commits": 3,
-        "lines": 580,
-        "path": "app/engine.js"
-      },
-      {
-        "commits": 2,
-        "lines": 98,
-        "path": "app/index.html"
-      },
-      {
         "commits": 1,
-        "lines": 0,
-        "path": "app/logo.png"
-      },
-      {
-        "commits": 1,
-        "lines": 0,
-        "path": "app/screenshots/01-catalog-dark.png"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "app/screenshots/01-catalog.png"
-      },
-      {
-        "commits": 1,
-        "lines": 0,
-        "path": "app/screenshots/02-catalog-light.png"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "app/screenshots/02-server-ready.png"
-      },
-      {
-        "commits": 1,
-        "lines": 0,
-        "path": "app/screenshots/03-offline-readonly.png"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "app/screenshots/03-producer.png"
-      },
-      {
-        "commits": 1,
-        "lines": 0,
-        "path": "app/screenshots/04-detail-server.png"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "app/screenshots/04-modifier.png"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "app/screenshots/05-router.png"
-      },
-      {
-        "commits": 1,
-        "lines": 0,
-        "path": "app/screenshots/05-server-running.png"
-      },
-      {
-        "commits": 1,
-        "lines": 0,
-        "path": "app/screenshots/06-detail-producer.png"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "app/screenshots/06-human-gate.png"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "app/screenshots/07-andon-halt.png"
-      },
-      {
-        "commits": 1,
-        "lines": 0,
-        "path": "app/screenshots/07-detail-modifier.png"
-      },
-      {
-        "commits": 1,
-        "lines": 0,
-        "path": "app/screenshots/08-detail-router.png"
-      },
-      {
-        "commits": 1,
-        "lines": 0,
-        "path": "app/screenshots/09-andon-halt.png"
-      },
-      {
-        "commits": 1,
-        "lines": 0,
-        "path": "app/screenshots/10-empty-search.png"
-      },
-      {
-        "commits": 2,
-        "lines": 95,
-        "path": "app/screenshots/README.md"
-      },
-      {
-        "commits": 1,
-        "lines": 123,
-        "path": "app/screenshots/capture.mjs"
-      },
-      {
-        "commits": 3,
-        "lines": 515,
-        "path": "app/styles.css"
-      },
-      {
-        "commits": 5,
-        "lines": 631,
+        "lines": 2,
         "path": "app/ui.js"
       },
       {
-        "commits": 4,
-        "lines": 194,
+        "commits": 5,
+        "lines": 200,
         "path": "atlas/README.md"
       },
       {
@@ -380,224 +209,54 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 4,
-        "lines": 611,
+        "commits": 5,
+        "lines": 631,
         "path": "atlas/page.json"
       },
       {
-        "commits": 4,
-        "lines": 1363,
+        "commits": 5,
+        "lines": 1405,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 4,
-        "lines": 3638,
+        "commits": 5,
+        "lines": 3928,
         "path": "atlas/structure.json"
       },
       {
         "commits": 1,
-        "lines": 127,
-        "path": "design/data-contract.md"
-      },
-      {
-        "commits": 1,
-        "lines": 118,
-        "path": "design/ui-control-panel.claude-design-brief.md"
-      },
-      {
-        "commits": 3,
-        "lines": 132,
-        "path": "executor/README.md"
-      },
-      {
-        "commits": 3,
-        "lines": 6,
+        "lines": 2,
         "path": "executor/__init__.py"
       },
       {
-        "commits": 2,
-        "lines": 0,
-        "path": "executor/__pycache__/__init__.cpython-314.pyc"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "executor/__pycache__/cli.cpython-314.pyc"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "executor/__pycache__/providers.cpython-314.pyc"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "executor/__pycache__/recipes.cpython-314.pyc"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "executor/__pycache__/resolve.cpython-314.pyc"
-      },
-      {
-        "commits": 2,
-        "lines": 0,
-        "path": "executor/__pycache__/rig.cpython-314.pyc"
-      },
-      {
-        "commits": 3,
-        "lines": 194,
-        "path": "executor/cli.py"
-      },
-      {
-        "commits": 2,
-        "lines": 327,
-        "path": "executor/providers.py"
-      },
-      {
-        "commits": 3,
-        "lines": 709,
-        "path": "executor/provision.py"
-      },
-      {
         "commits": 1,
-        "lines": 88,
-        "path": "executor/recipes.py"
-      },
-      {
-        "commits": 3,
-        "lines": 297,
-        "path": "executor/resolve.py"
-      },
-      {
-        "commits": 3,
-        "lines": 208,
-        "path": "executor/rig.py"
-      },
-      {
-        "commits": 1,
-        "lines": 48,
-        "path": "npm/README.md"
-      },
-      {
-        "commits": 1,
-        "lines": 33,
-        "path": "npm/bin/engine-room.mjs"
-      },
-      {
-        "commits": 2,
-        "lines": 27,
+        "lines": 2,
         "path": "npm/package.json"
       },
       {
-        "commits": 3,
-        "lines": 20,
+        "commits": 1,
+        "lines": 2,
         "path": "pyproject.toml"
       },
       {
-        "commits": 2,
-        "lines": 41,
+        "commits": 1,
+        "lines": 5,
         "path": "site/astro.config.mjs"
       },
       {
-        "commits": 5,
-        "lines": 16113,
+        "commits": 4,
+        "lines": 8176,
         "path": "site/package-lock.json"
       },
       {
-        "commits": 2,
-        "lines": 24,
+        "commits": 1,
+        "lines": 6,
         "path": "site/package.json"
       },
       {
         "commits": 1,
-        "lines": 0,
-        "path": "site/src/assets/logo.png"
-      },
-      {
-        "commits": 1,
-        "lines": 7,
-        "path": "site/src/content.config.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 168,
-        "path": "site/src/content/docs/handbook/architecture.md"
-      },
-      {
-        "commits": 1,
-        "lines": 135,
-        "path": "site/src/content/docs/handbook/getting-started.md"
-      },
-      {
-        "commits": 1,
-        "lines": 78,
-        "path": "site/src/content/docs/handbook/index.md"
-      },
-      {
-        "commits": 1,
-        "lines": 157,
-        "path": "site/src/content/docs/handbook/reference.md"
-      },
-      {
-        "commits": 1,
-        "lines": 91,
-        "path": "site/src/content/docs/handbook/security.md"
-      },
-      {
-        "commits": 2,
-        "lines": 211,
+        "lines": 2,
         "path": "site/src/content/docs/handbook/usage.md"
-      },
-      {
-        "commits": 1,
-        "lines": 33,
-        "path": "site/src/pages/index.astro"
-      },
-      {
-        "commits": 1,
-        "lines": 81,
-        "path": "site/src/site-config.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 3,
-        "path": "site/src/styles/global.css"
-      },
-      {
-        "commits": 1,
-        "lines": 5,
-        "path": "site/src/styles/starlight-custom.css"
-      },
-      {
-        "commits": 1,
-        "lines": 5,
-        "path": "site/tsconfig.json"
-      },
-      {
-        "commits": 1,
-        "lines": 0,
-        "path": "tests/__init__.py"
-      },
-      {
-        "commits": 2,
-        "lines": 168,
-        "path": "tests/_fixtures.py"
-      },
-      {
-        "commits": 2,
-        "lines": 397,
-        "path": "tests/test_backend.py"
-      },
-      {
-        "commits": 2,
-        "lines": 1262,
-        "path": "tests/test_provision.py"
-      },
-      {
-        "commits": 1,
-        "lines": 118,
-        "path": "verify.py"
       }
     ]
   },
@@ -605,9 +264,9 @@
     "level": "low",
     "reason": "fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-05T18:16:21.001Z",
+  "generatedAt": "2026-12-08T16:11:30.473Z",
   "generatedFrom": {
-    "commit": "889584f9466b8b5008a6c5fde4fdef51cdcb3393"
+    "commit": "8563ffb95272419a95029d4a88155717f9deca16"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -619,7 +278,7 @@
   },
   "pairs": [],
   "parameters": {
-    "appliedChangesetLimit": 19.75,
+    "appliedChangesetLimit": 21.75,
     "changeset": 50,
     "changesetFraction": 0.25,
     "cohesionDrop": 0.2,
@@ -628,16 +287,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "both",
-    "headDate": "2026-12-01T06:00:48-05:00",
-    "inScopeFiles": 79,
+    "headDate": "2026-12-07T09:35:55-05:00",
+    "inScopeFiles": 87,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 21,
+    "qualifyingCommits": 11,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-04T11:00:48.000Z",
+    "since": "2026-06-10T14:35:55.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",
