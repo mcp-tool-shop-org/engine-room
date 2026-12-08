@@ -126,9 +126,12 @@ test("kindMeta and activeBaseline never throw on fuzzed recipe shapes", () => {
 
 test("control-panel standalone build contains no unescaped inline script closers", () => {
   const html = fs.readFileSync(path.join(ROOT, "app", "dist", "control-panel.html"), "utf8");
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.ok(scripts.length >= 3, "expected inlined data, engine, and ui scripts");
-  for (const [, body] of scripts) {
+  const segments = html.split("<script>").slice(1);
+  assert.ok(segments.length >= 3, "expected inlined data, engine, and ui scripts");
+  for (const seg of segments) {
+    const endIdx = seg.indexOf("</script>");
+    assert.ok(endIdx > 0, "expected closing script tag for inlined script");
+    const body = seg.slice(0, endIdx);
     assert.ok(!body.includes("<!--"), "inlined script must escape HTML comment opener");
   }
 });
