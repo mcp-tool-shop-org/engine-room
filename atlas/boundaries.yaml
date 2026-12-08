@@ -16,6 +16,10 @@ boundaries:
     globs:
       - executor/**
     role: code
+  - name: fuzz
+    globs:
+      - fuzz/**
+    role: test
   - name: npm
     globs:
       - npm/**

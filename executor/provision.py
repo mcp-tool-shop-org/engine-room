@@ -236,7 +236,10 @@ def _download(ref: str, dest: str, sha: str | None) -> str:
                 os.remove(part)
         except OSError:
             pass
-        return _sha256_file(dest)
+        h = _sha256_file(dest)
+        if sha and sha not in ("<sha256>", "", None) and h != sha:
+            raise RuntimeError(f"sha256 mismatch on cached artifact: got {h} expected {sha}")
+        return h
     try:
         urllib.request.urlretrieve(ref, part)
         h = _sha256_file(part)
@@ -298,6 +301,7 @@ def _exe_under(pid: int, root: str):
 
     Uses PowerShell Get-CimInstance Win32_Process (wmic was removed on Win11 build 26300, so
     the old wmic probe raised -> bare except -> a silent, dishonest False on every call)."""
+    pid = int(pid)
     ps = (
         "$p = Get-CimInstance Win32_Process -Filter \"ProcessId=%d\" "
         "-ErrorAction SilentlyContinue; if ($p) { $p.ExecutablePath }" % pid
@@ -333,7 +337,7 @@ def compensate(iid: str):
             pid, port, root = c["pid"], c["port"], e["inst_dir"]
             if not pid:
                 # no pid was ever recorded (launch never reached Popen) -> nothing to stop, clean.
-                print(f"  stop: no pid recorded — server never launched (nothing to kill)")
+                print("  stop: no pid recorded — server never launched (nothing to kill)")
                 continue
             alive = _alive(pid)
             if alive is False:
@@ -398,7 +402,7 @@ def run(recipe: Recipe, rig: Rig, execute: bool = False, model: str | None = Non
         for b in p.blockers: print(f"  BLOCKED: {b}")
         return
     if not execute:
-        print(f"\nPLAN (DRY-RUN):")
+        print("\nPLAN (DRY-RUN):")
         for i, s in enumerate(p.steps, 1):
             print(f"  {i:2d}.{'!' if s.side_effect else ' '} [{s.phase:10s}] {s.desc}\n        $ {s.cmd}" +
                   (f"\n        undo: {s.compensator}  =>  {s.comp_post}" if s.compensator else ""))

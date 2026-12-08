@@ -14,3 +14,20 @@ packages = ["executor"]
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
+
+[dependency-groups]
+dev = [
+  "build>=1.2.2",
+  "pytest>=8.3",
+  "ruff>=0.8",
+]
+
+[tool.uv]
+environments = ["python_full_version >= '3.11'"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E401", "E501", "E701", "E702"]

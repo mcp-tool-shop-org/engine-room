@@ -313,7 +313,7 @@ class TestCompensateHonesty(_Tmp):
         # exe_under False == verified NOT ours (recycled pid). Must not kill; the server we
         # launched is gone (someone else holds the pid) -> honest, not a false rollback claim
         # over a live orphan.
-        inst = self._seed_ledger()
+        self._seed_ledger()
         killed = []
         self._patch(alive=True, exe_under=False, record_kill=killed)
         provision.compensate("deadbeef")

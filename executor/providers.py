@@ -19,13 +19,30 @@ provision` (provision imports this module at top level, so the import is one-dir
 time and only resolved at call time here).
 """
 from __future__ import annotations
-import json, os, socket, subprocess, time, urllib.request, zipfile
+import json, os, socket, stat, subprocess, time, urllib.request, zipfile
 from .recipes import Recipe
 from .rig import Rig
 
 _NEXT = "provisioning (materialize/launch/probe) is not wired for this backend yet — native-win-compile is the first slice"
 
 _DIRECT_SUFFIXES = (".zip", ".whl", ".tar.gz", ".7z")
+
+
+def _safe_extract_zip(zip_path: str, dest_dir: str) -> None:
+    """Extract a zip archive while rejecting path traversal and symlink entries."""
+    dest_real = os.path.realpath(dest_dir)
+    with zipfile.ZipFile(zip_path) as z:
+        for member in z.infolist():
+            mode = (member.external_attr >> 16) & 0o170000
+            if mode == stat.S_IFLNK:
+                raise RuntimeError(f"ANDON: unsafe symlink entry in archive: {member.filename}")
+            norm = member.filename.replace("\\", "/")
+            if norm.startswith("/") or os.path.isabs(norm) or (len(norm) >= 2 and norm[1] == ":"):
+                raise RuntimeError(f"ANDON: unsafe absolute path in archive: {member.filename}")
+            target_real = os.path.realpath(os.path.join(dest_real, member.filename))
+            if target_real != dest_real and not target_real.startswith(dest_real + os.sep):
+                raise RuntimeError(f"ANDON: unsafe path traversal in archive: {member.filename}")
+        z.extractall(dest_real)
 
 
 class Provider:
@@ -88,8 +105,7 @@ class NativeWinCompile(Provider):
             update(log=f"[materialize] pinned {ref} -> {vpath} (sha256 {h[:16]}…)",
                    artifact=ref, artifact_sha=h)
             if ref.lower().endswith(".zip"):
-                with zipfile.ZipFile(vpath) as z:
-                    z.extractall(inst_dir)
+                _safe_extract_zip(vpath, inst_dir)
         return inst_dir
 
     def launch(self, recipe, rig, inst_dir, engine_dir, *, model, port, update):
@@ -105,7 +121,6 @@ class NativeWinCompile(Provider):
         server the moment it writes that much to stderr — and nobody ever read it on the happy
         path. A logfile can never fill, AND the operator gets the server's output for free; probe()
         reads its TAIL to enrich the early-death ANDON."""
-        from . import provision
         server = None
         for r, _, files in os.walk(engine_dir):
             if "llama-server.exe" in files:
@@ -159,7 +174,15 @@ class NativeWinCompile(Provider):
                     f"ANDON: server process exited with code {rc} before becoming healthy"
                     + (f" — last server.log lines:\n{tail}" if tail else ""))
             try:
-                urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2); ok = True; break
+                resp = urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2)
+                try:
+                    resp.read()
+                finally:
+                    close = getattr(resp, "close", None)
+                    if close:
+                        close()
+                ok = True
+                break
             except Exception:
                 time.sleep(1)
         if not ok:
@@ -167,7 +190,7 @@ class NativeWinCompile(Provider):
 
         # ---- measure (EXTERNAL_VERIFIER gate) ----
         N_PREDICT = 256
-        t0 = time.time()
+        t0 = time.perf_counter()
         req = urllib.request.Request(
             f"http://127.0.0.1:{port}/completion",
             data=json.dumps({"prompt": "Count: 1 2 3", "n_predict": N_PREDICT}).encode(),
@@ -175,7 +198,13 @@ class NativeWinCompile(Provider):
         # PROVISION-B-007: a server that answers with HTML/an error page must produce a contextual
         # ANDON, not a raw json.JSONDecodeError bubbling out of the reconcile loop.
         try:
-            raw = urllib.request.urlopen(req, timeout=120).read()
+            resp_obj = urllib.request.urlopen(req, timeout=120)
+            try:
+                raw = resp_obj.read()
+            finally:
+                close = getattr(resp_obj, "close", None)
+                if close:
+                    close()
         except Exception as ex:
             raise RuntimeError(f"measure probe failed: completion request errored — {ex}")
         try:
@@ -184,7 +213,7 @@ class NativeWinCompile(Provider):
             snippet = _first_chars(raw, 200)
             raise RuntimeError(
                 f"measure probe failed: server did not return JSON — got {snippet!r}")
-        dt = time.time() - t0
+        dt = time.perf_counter() - t0
 
         # VRAM ceiling
         ceiling = rig.vram_gb

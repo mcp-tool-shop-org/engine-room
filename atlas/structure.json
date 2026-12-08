@@ -9,16 +9,24 @@
       "externals": 0,
       "files": [
         {
-          "hash": "2805e0d7aca1b93150789530dc939fc62bac73157219ff8f677508b535f2d886",
+          "hash": "29e5cd76126f1963be63e93b310535d0841b12eb90ed6c636e4bb3127026938e",
+          "path": ".github/dependabot.yml"
+        },
+        {
+          "hash": "cc520fb1043eddfc53e47654a100b6db4a5d54b77bcd41c7dead4d6c2c97b2df",
           "path": ".github/workflows/ci.yml"
         },
         {
-          "hash": "d430fca979fdc2a7a2dda249bf51f9251649562ef5b81e89b7567479197692f2",
+          "hash": "88acff86939137b312f3e284cdc3611659fbc61c9f00ee4f7d31de7641a1310b",
           "path": ".github/workflows/pages.yml"
         },
         {
-          "hash": "c76a3a5c94b6da2630070eb70d8e02ccf8fbae642da3ba892e8f1f037ae0d05a",
+          "hash": "de6925fec719458cf0c29979e993d5f302a1fae89feb5838ec19ea4507872913",
           "path": ".github/workflows/release.yml"
+        },
+        {
+          "hash": "216a85922a805df7e302695ca99e69a6cf2fbb525967890c8612d67590619acf",
+          "path": ".github/workflows/scorecard.yml"
         }
       ],
       "globs": [
@@ -60,11 +68,11 @@
           "path": "app/data.js"
         },
         {
-          "hash": "9d946b313d9a88cc72e3471392c551fa6358fb9d378759a683bc2c6536e79bb8",
+          "hash": "9eee648e1f696e8c2fe39a110a67a9e3c458186456fc5cc2434cf148c80c1ae1",
           "path": "app/dist/control-panel.html"
         },
         {
-          "hash": "718f3cb210b759de148c45d3d13d60459f14641190a33f9247301754ca64932a",
+          "hash": "b0568ed0087baeb3b021d9de759cbc4454baafbbc4b17d37e5db8638c8c44356",
           "path": "app/engine.js"
         },
         {
@@ -153,10 +161,10 @@
           "failurePaths": [
             {
               "kind": "catch",
-              "line": 519
+              "line": 521
             }
           ],
-          "hash": "4229345a17c79f7ac6daf64de7eb08749304e70b2529e726ff2cdb7c1d9c9f25",
+          "hash": "b02790ee921562559315f8caa32d4b01c7a476d448088e3bd8f3121062691f6c",
           "path": "app/ui.js"
         }
       ],
@@ -419,112 +427,127 @@
           ],
           "failurePaths": [
             {
-              "in": "materialize",
+              "in": "_safe_extract_zip",
               "kind": "raise",
-              "line": 46
+              "line": 38
             },
             {
-              "in": "launch",
+              "in": "_safe_extract_zip",
               "kind": "raise",
-              "line": 49
+              "line": 41
             },
             {
-              "in": "probe",
+              "in": "_safe_extract_zip",
               "kind": "raise",
-              "line": 52
-            },
-            {
-              "in": "materialize",
-              "kind": "raise",
-              "line": 78
+              "line": 44
             },
             {
               "in": "materialize",
               "kind": "raise",
-              "line": 83
+              "line": 63
             },
             {
               "in": "launch",
               "kind": "raise",
-              "line": 114
+              "line": 66
+            },
+            {
+              "in": "probe",
+              "kind": "raise",
+              "line": 69
+            },
+            {
+              "in": "materialize",
+              "kind": "raise",
+              "line": 95
+            },
+            {
+              "in": "materialize",
+              "kind": "raise",
+              "line": 100
             },
             {
               "in": "launch",
               "kind": "raise",
-              "line": 119
+              "line": 129
+            },
+            {
+              "in": "launch",
+              "kind": "raise",
+              "line": 134
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 158
+              "line": 173
             },
             {
               "in": "probe",
               "kind": "except",
-              "line": 163
+              "line": 186
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 166
+              "line": 189
             },
             {
               "in": "probe",
               "kind": "except",
-              "line": 179
+              "line": 208
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 180
+              "line": 209
             },
             {
               "in": "probe",
               "kind": "except",
-              "line": 183
+              "line": 212
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 185
+              "line": 214
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 194
+              "line": 223
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 202
+              "line": 231
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 204
+              "line": 233
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 211
+              "line": 240
             },
             {
               "in": "_port_free",
               "kind": "except",
-              "line": 273
+              "line": 302
             },
             {
               "in": "_server_log_tail",
               "kind": "except",
-              "line": 298
+              "line": 327
             },
             {
               "in": "_server_log_tail",
               "kind": "except",
-              "line": 303
+              "line": 332
             }
           ],
-          "hash": "8e39794c066f26e0ce982b8ab918c7ae3560250efbb36ef73b441599386d9a76",
+          "hash": "b48bf5fd62b5d5991cccdc16b80be5500a7e9629ca4968365d0afb94c2f09444",
           "importOrder": [
             "executor/recipes.py",
             "executor/rig.py",
@@ -574,42 +597,42 @@
             {
               "in": "_download",
               "kind": "raise",
-              "line": 244
+              "line": 241
             },
             {
               "in": "_download",
-              "kind": "except",
+              "kind": "raise",
               "line": 247
             },
             {
               "in": "_download",
               "kind": "except",
-              "line": 253
+              "line": 250
+            },
+            {
+              "in": "_download",
+              "kind": "except",
+              "line": 256
             },
             {
               "in": "_download",
               "kind": "raise",
-              "line": 255
+              "line": 258
             },
             {
               "in": "_alive",
               "kind": "except",
-              "line": 272
+              "line": 275
             },
             {
               "in": "_exe_under",
               "kind": "except",
-              "line": 310
+              "line": 314
             },
             {
               "in": "_run_log",
               "kind": "except",
-              "line": 389
-            },
-            {
-              "in": "run",
-              "kind": "raise",
-              "line": 412
+              "line": 393
             },
             {
               "in": "run",
@@ -618,16 +641,21 @@
             },
             {
               "in": "run",
+              "kind": "raise",
+              "line": 420
+            },
+            {
+              "in": "run",
               "kind": "except",
-              "line": 461
+              "line": 465
             },
             {
               "in": "run",
               "kind": "raise",
-              "line": 465
+              "line": 469
             }
           ],
-          "hash": "da2c886047c18238a2f07a5706666528c514c0b369f70cdbbed5b9d23e57e429",
+          "hash": "1fc5d5d51d13dc898fdf22919090038c51a5e09189207b92d367d0d82e0d3496",
           "importOrder": [
             "executor/recipes.py",
             "executor/rig.py",
@@ -656,7 +684,7 @@
               "line": 53
             }
           ],
-          "hash": "289cb6473593f282d749c855978da1688d2b970fccc8b0795890a43696eebea6",
+          "hash": "e935cad78ba9d8b9fd2c27ce3dbb430c913eb93bee14620a31f3094ef34980d9",
           "path": "executor/recipes.py"
         },
         {
@@ -741,9 +769,78 @@
       "outsideWrites": 12,
       "role": "code",
       "testRunners": [
+        "pytest",
         "unittest"
       ],
-      "testedBy": 3,
+      "testedBy": 4,
+      "unresolvedSites": 0
+    },
+    {
+      "dynamicReads": 0,
+      "dynamicSpawns": 0,
+      "dynamicSpawnsInTests": 0,
+      "dynamicWrites": 0,
+      "entryPoints": [],
+      "externals": 0,
+      "files": [
+        {
+          "exports": [
+            "TestOneInput",
+            "main"
+          ],
+          "failurePaths": [
+            {
+              "kind": "except",
+              "line": 12
+            },
+            {
+              "in": "TestOneInput",
+              "kind": "except",
+              "line": 83
+            },
+            {
+              "in": "TestOneInput",
+              "kind": "except",
+              "line": 94
+            },
+            {
+              "in": "main",
+              "kind": "raise",
+              "line": 100
+            }
+          ],
+          "hash": "9d4456d8480da3af30afa88109c305cf1426aa21ea4d38e2a0bef512f1225a94",
+          "importOrder": [
+            "executor/__init__.py",
+            "executor/providers.py",
+            "executor/provision.py",
+            "executor/resolve.py",
+            "executor/rig.py",
+            "executor/recipes.py"
+          ],
+          "importsFiles": [
+            "executor/__init__.py",
+            "executor/providers.py",
+            "executor/provision.py",
+            "executor/recipes.py",
+            "executor/resolve.py",
+            "executor/rig.py"
+          ],
+          "path": "fuzz/fuzz_engine_room.py"
+        }
+      ],
+      "globs": [
+        "fuzz/**"
+      ],
+      "importConfidence": "full",
+      "name": "fuzz",
+      "origin": "authored",
+      "role": "test",
+      "testRunners": [
+        "pytest",
+        "unittest"
+      ],
+      "testedBy": 1,
       "unresolvedSites": 0
     },
     {
@@ -788,7 +885,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "19dbd6f8a744cc5e91285a763ce1b13e74a68a74d59dabdcb77989ddca8eec99",
+          "hash": "e401b33f084e19d19472bff4417b4617d102ed8953c220838a5a59b5c27898dd",
           "path": ".gitignore"
         },
         {
@@ -796,7 +893,7 @@
           "path": "CHANGELOG.md"
         },
         {
-          "hash": "0d2190c7e837c9a86c3623904193401072fd4c05d87ff0300ad5407ce4b7060f",
+          "hash": "59a2fcf1b1dd32837beec34a3d79eb7803cce2b75359244fc41ff54a7d11d75a",
           "path": "CONTRIBUTING.md"
         },
         {
@@ -824,7 +921,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "8555ee41a4c583248049e3b5e076f369468f989430c45e2f57c378d76dc42e9c",
+          "hash": "5bb669769240b19ece1dd91e9d5b12817e3f260a2bbeb8b63a261fe21b6ecaf7",
           "path": "README.md"
         },
         {
@@ -840,7 +937,7 @@
           "path": "SCORECARD.md"
         },
         {
-          "hash": "fe8a423faeb0b3adc1514d942b32c608a4b4f8fb259841648f8abc47b5c67505",
+          "hash": "73aec915e081118bdff6e6cac851b83080329ca139b812b3d5fdb164621bd857",
           "path": "SECURITY.md"
         },
         {
@@ -848,10 +945,24 @@
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "55d3e68b7f0e20f8db981240581e240b0b9085c366b2abaa25c726db149f2a55",
+          "hash": "55147f4ae61368633ae079fa43bfef5e0a4a6d3f70d6f68db2fcddb3f370639a",
+          "path": "package-lock.json"
+        },
+        {
+          "hash": "3a994b331fdcbb4e7e9fa35af96efb0ce579c284f9a28f2cd966d65e8d1dcba4",
+          "path": "package.json"
+        },
+        {
+          "hash": "bcb3483680ec50ea17fed852b09a002359f680e77a17d86360e245431bf2f79b",
           "path": "pyproject.toml"
         },
         {
+          "hash": "08ad0d6a019a4b5a9df458dbf188d9fb731a9e1d4d356ed314b0e0f4455ff1dc",
+          "path": "uv.lock"
+        },
+        {
+          "entry": "main",
+          "entryRule": 1,
           "exports": [
             "cli_help",
             "import_smoke",
@@ -878,7 +989,8 @@
           "importsFiles": [
             "executor/__init__.py"
           ],
-          "path": "verify.py"
+          "path": "verify.py",
+          "sequences": []
         }
       ],
       "globs": [
@@ -888,7 +1000,8 @@
       "name": "root",
       "origin": "authored",
       "role": "config",
-      "testedBy": 0,
+      "testedBy": 1,
+      "testedByScript": true,
       "unresolvedNamed": [
         {
           "path": "verify.py",
@@ -1214,7 +1327,7 @@
           "path": "tests/_fixtures.py"
         },
         {
-          "hash": "e246ccdd6e9c213f2e40d25b813c64631bb42f56b241ca107ee2d6e25c07572f",
+          "hash": "0b39415c50939c7962504a9f7915192882ce0f93e75710c5a63827af3ec9ec2d",
           "importOrder": [
             "tests/_fixtures.py",
             "executor/__init__.py",
@@ -1234,7 +1347,29 @@
           "testFramework": "unittest"
         },
         {
-          "hash": "fb21f3f4757fbd2d938cbd28b2232ae9d40f410d2b3c05f6e882d491819078bc",
+          "hash": "0830a997ef392273d0d3812630fa20cc2b9f0f99571c02be9fa2d34c106ea340",
+          "importOrder": [
+            "fuzz/fuzz_engine_room.py",
+            "executor/__init__.py",
+            "executor/providers.py",
+            "executor/provision.py",
+            "executor/recipes.py",
+            "tests/_fixtures.py"
+          ],
+          "importsFiles": [
+            "executor/__init__.py",
+            "executor/providers.py",
+            "executor/provision.py",
+            "executor/recipes.py",
+            "fuzz/fuzz_engine_room.py",
+            "tests/_fixtures.py"
+          ],
+          "path": "tests/test_fuzz_corpus.py",
+          "pytestStyle": true,
+          "testFramework": "unittest"
+        },
+        {
+          "hash": "f2173f80b713cf7b6694451a7b7e74724cc0e730d8c26457e11f8fc865d2b17a",
           "importOrder": [
             "tests/_fixtures.py",
             "executor/__init__.py",
@@ -1258,6 +1393,44 @@
           "path": "tests/test_provision.py",
           "pytestStyle": true,
           "testFramework": "unittest"
+        },
+        {
+          "entry": "loadControlPanel",
+          "entryRule": 1,
+          "hash": "1828f5e0e3d1ece7baaa352c90c1b42f0f8ca6a9883399dab320c89d76155f16",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 7,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/fast-check",
+              "specifier": "fast-check",
+              "typeOnly": false
+            }
+          ],
+          "names": [
+            "app/data.js",
+            "app/engine.js",
+            "app/ui.js"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/fast-check"
+            }
+          ],
+          "path": "tests/test_ui_fuzz.js",
+          "scriptTest": true,
+          "selfRun": {
+            "in": "tests",
+            "run": "node test_ui_fuzz.js"
+          },
+          "sequences": [],
+          "testFramework": "node --test"
         }
       ],
       "globs": [
@@ -1268,6 +1441,8 @@
       "origin": "authored",
       "role": "test",
       "testRunners": [
+        "node --test",
+        "pytest",
         "unittest"
       ],
       "testedBy": 0,
@@ -1276,8 +1451,32 @@
   ],
   "doors": [
     {
-      "checksCount": 0,
+      "checksCount": 2,
       "commands": [
+        {
+          "dir": "",
+          "job": "test",
+          "programs": [
+            "uv"
+          ],
+          "step": "Install locked dev toolchain"
+        },
+        {
+          "dir": "",
+          "job": "test",
+          "programs": [
+            "npm"
+          ],
+          "step": "Install and run JS fast-check fuzz suite"
+        },
+        {
+          "dir": "site",
+          "job": "test",
+          "programs": [
+            "npm"
+          ],
+          "step": "Audit site npm dependencies"
+        },
         {
           "dir": "",
           "job": "test",
@@ -1290,9 +1489,25 @@
           "dir": "",
           "job": "test",
           "programs": [
+            "uv"
+          ],
+          "step": "Lint with ruff"
+        },
+        {
+          "dir": "",
+          "job": "test",
+          "programs": [
+            "uv"
+          ],
+          "step": "Run pytest with warnings as errors"
+        },
+        {
+          "dir": "",
+          "job": "test",
+          "programs": [
             "python"
           ],
-          "step": "Run the stdlib test suite"
+          "step": "Run the stdlib test suite and verify.py"
         },
         {
           "dir": "",
@@ -1306,7 +1521,7 @@
           "dir": "",
           "job": "test",
           "programs": [
-            "pipx"
+            "uv"
           ],
           "step": "Build wheel + sdist"
         },
@@ -1356,13 +1571,13 @@
             {
               "ranges": [
                 {
-                  "from": "22",
-                  "range": ">=22.0.0 <23.0.0-0"
+                  "from": "24",
+                  "range": ">=24.0.0 <25.0.0-0"
                 }
               ],
-              "step": "Set up Node for Atlas",
+              "step": "Set up Node",
               "uses": "actions/setup-node",
-              "version": "22"
+              "version": "24"
             }
           ]
         }
@@ -1375,22 +1590,30 @@
         }
       ],
       "name": "CI",
-      "permissions": [],
+      "permissions": [
+        "contents:read"
+      ],
       "pushes": false,
       "reach": [
         {
-          "boundary": "tests",
+          "boundary": "executor",
           "depth": 0,
-          "files": 4
+          "files": 7
         },
         {
-          "boundary": "executor",
-          "depth": 1,
-          "enters": {
-            "file": "executor/__init__.py",
-            "from": "tests/_fixtures.py"
-          },
-          "files": 7
+          "boundary": "fuzz",
+          "depth": 0,
+          "files": 1
+        },
+        {
+          "boundary": "root",
+          "depth": 0,
+          "files": 1
+        },
+        {
+          "boundary": "tests",
+          "depth": 0,
+          "files": 6
         }
       ],
       "readers": [],
@@ -1399,12 +1622,44 @@
           "directory": true,
           "job": "test",
           "matched": true,
+          "path": "executor/",
+          "runKind": "checks",
+          "via": "ruff"
+        },
+        {
+          "job": "test",
+          "path": "executor/cli.py",
+          "runKind": "executes",
+          "via": "verify.py"
+        },
+        {
+          "directory": true,
+          "job": "test",
+          "matched": true,
+          "path": "fuzz/",
+          "runKind": "checks",
+          "via": "ruff"
+        },
+        {
+          "directory": true,
+          "job": "test",
+          "matched": true,
           "path": "tests/",
           "runKind": "executes",
           "via": "unittest"
+        },
+        {
+          "job": "test",
+          "path": "tests/test_ui_fuzz.js",
+          "runKind": "executes"
+        },
+        {
+          "job": "test",
+          "path": "verify.py",
+          "runKind": "executes"
         }
       ],
-      "runsCount": 1,
+      "runsCount": 6,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -1419,10 +1674,25 @@
       "stages": [],
       "tests": [
         {
-          "files": 4,
+          "files": 1,
+          "job": "test",
+          "runner": "node --test",
+          "step": "Install and run JS fast-check fuzz suite",
+          "through": [
+            "npm test"
+          ]
+        },
+        {
+          "files": 3,
+          "job": "test",
+          "runner": "pytest",
+          "step": "Run pytest with warnings as errors"
+        },
+        {
+          "files": 6,
           "job": "test",
           "runner": "unittest",
-          "step": "Run the stdlib test suite"
+          "step": "Run the stdlib test suite and verify.py"
         }
       ],
       "triggers": [
@@ -1433,13 +1703,18 @@
           "event": "push",
           "paths": [
             ".github/workflows/**",
+            "app/**",
             "atlas/**",
             "executor/**",
+            "fuzz/**",
+            "package-lock.json",
+            "package.json",
             "pyproject.toml",
             "site/astro.config.mjs",
             "site/package-lock.json",
             "site/package.json",
-            "tests/**"
+            "tests/**",
+            "uv.lock"
           ]
         },
         {
@@ -1449,7 +1724,8 @@
       "uses": [
         "actions/checkout",
         "actions/setup-node",
-        "actions/setup-python"
+        "actions/setup-python",
+        "astral-sh/setup-uv"
       ],
       "usesWorkflowToken": false
     },
@@ -1495,13 +1771,13 @@
             {
               "ranges": [
                 {
-                  "from": "22",
-                  "range": ">=22.0.0 <23.0.0-0"
+                  "from": "24",
+                  "range": ">=24.0.0 <25.0.0-0"
                 }
               ],
               "step": "1",
               "uses": "actions/setup-node",
-              "version": "22"
+              "version": "24"
             }
           ]
         },
@@ -1599,41 +1875,37 @@
       "checksCount": 1,
       "commands": [
         {
-          "dir": "npm",
+          "dir": "",
           "job": "release",
           "programs": [
-            "echo",
-            "mkdir",
-            "npm",
-            "popd",
-            "pushd"
-          ],
-          "step": "Install npm >=11.5 in sandbox for OIDC trusted-publishing auth"
-        },
-        {
-          "dir": "npm",
-          "job": "release",
-          "programs": [
-            "echo",
-            "node"
-          ],
-          "step": "Verify tag matches package.json version"
-        },
-        {
-          "dir": "npm",
-          "job": "release",
-          "programs": [
-            "node"
-          ],
-          "step": "Smoke-check the wrapper"
-        },
-        {
-          "dir": "npm",
-          "job": "release",
-          "programs": [
+            "node",
             "npm"
           ],
-          "step": "npm pack dry-run (verify shape)"
+          "step": "Verify npm >=11.5 for OIDC trusted-publishing auth"
+        },
+        {
+          "dir": "",
+          "job": "release",
+          "programs": [
+            "echo",
+            "node",
+            "python3"
+          ],
+          "step": "Verify tag matches package manifests"
+        },
+        {
+          "dir": "",
+          "job": "release",
+          "programs": [
+            "cd",
+            "ls",
+            "mkdir",
+            "node",
+            "npm",
+            "sha256sum",
+            "uv"
+          ],
+          "step": "Smoke-check npm wrapper & build release artifacts"
         },
         {
           "dir": "npm",
@@ -1644,12 +1916,28 @@
           "step": "Publish to npm with provenance (OIDC trusted publisher)"
         },
         {
-          "dir": "npm",
+          "dir": "",
           "job": "release",
           "programs": [
             "gh"
           ],
-          "step": "Create GitHub Release"
+          "step": "Create draft GitHub Release"
+        },
+        {
+          "dir": "",
+          "job": "release",
+          "programs": [
+            "cosign"
+          ],
+          "step": "Sign release artifacts with keyless Cosign"
+        },
+        {
+          "dir": "",
+          "job": "release",
+          "programs": [
+            "gh"
+          ],
+          "step": "Upload signed assets and publish immutable release"
         }
       ],
       "elsewhere": [],
@@ -1661,6 +1949,9 @@
           ],
           "pushes": false,
           "sends": [
+            "publishesTo:npm",
+            "packages:{\"dir\":\"npm\",\"name\":\"@mcptoolshop/engine-room\",\"registry\":\"npm\"}",
+            "assets:file:dist/*",
             "releases"
           ],
           "stages": [],
@@ -1690,13 +1981,13 @@
             {
               "ranges": [
                 {
-                  "from": "22",
-                  "range": ">=22.0.0 <23.0.0-0"
+                  "from": "24",
+                  "range": ">=24.0.0 <25.0.0-0"
                 }
               ],
               "step": "Setup Node",
               "uses": "actions/setup-node",
-              "version": "22"
+              "version": "24"
             }
           ]
         }
@@ -1706,10 +1997,16 @@
         {
           "job": "release",
           "path": "npm/package.json"
+        },
+        {
+          "job": "release",
+          "path": "pyproject.toml"
         }
       ],
       "name": "Release",
       "permissions": [
+        "attestations:write",
+        "contents:read",
         "contents:write",
         "id-token:write"
       ],
@@ -1739,17 +2036,8 @@
         "opensIssues": false,
         "opensIssuesOnFailure": false,
         "opensPullRequests": false,
-        "packages": [
-          {
-            "dir": "npm",
-            "name": "@mcptoolshop/engine-room",
-            "registry": "npm"
-          }
-        ],
-        "publishes": true,
-        "publishesTo": [
-          "npm"
-        ],
+        "publishes": false,
+        "publishesTo": [],
         "releases": false
       },
       "stages": [],
@@ -1765,10 +2053,82 @@
         }
       ],
       "uses": [
+        "actions/attest-build-provenance",
         "actions/checkout",
-        "actions/setup-node"
+        "actions/setup-node",
+        "astral-sh/setup-uv",
+        "sigstore/cosign-installer"
       ],
       "usesWorkflowToken": true
+    },
+    {
+      "checksCount": 0,
+      "commands": [],
+      "elsewhere": [],
+      "file": ".github/workflows/scorecard.yml",
+      "jobs": [
+        {
+          "basis": "declared",
+          "name": "analysis",
+          "runsOn": [
+            {
+              "labels": [
+                "ubuntu-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "libc": "glibc",
+                "os": "linux"
+              }
+            }
+          ]
+        }
+      ],
+      "landings": [],
+      "mentions": [],
+      "name": "OpenSSF Scorecard",
+      "permissions": [
+        "actions:read",
+        "contents:read",
+        "id-token:write",
+        "security-events:write"
+      ],
+      "pushes": false,
+      "reach": [],
+      "readers": [],
+      "runs": [],
+      "runsCount": 0,
+      "secrets": [],
+      "sends": {
+        "deploysPages": false,
+        "dispatchesTo": [],
+        "opensIssues": false,
+        "opensIssuesOnFailure": false,
+        "opensPullRequests": false,
+        "publishes": false,
+        "publishesTo": [],
+        "releases": false
+      },
+      "stages": [],
+      "triggers": [
+        {
+          "event": "branch_protection_rule"
+        },
+        {
+          "cron": "29 16 * * 1",
+          "event": "schedule"
+        },
+        {
+          "event": "workflow_dispatch"
+        }
+      ],
+      "uses": [
+        "actions/checkout",
+        "actions/upload-artifact",
+        "github/codeql-action/upload-sarif",
+        "ossf/scorecard-action"
+      ],
+      "usesWorkflowToken": false
     },
     {
       "checksCount": 0,
@@ -1857,6 +2217,11 @@
   ],
   "edges": [
     {
+      "from": "fuzz",
+      "kind": "file",
+      "to": "executor"
+    },
+    {
       "from": "root",
       "kind": "file",
       "to": "executor"
@@ -1871,12 +2236,18 @@
       "fromTests": true,
       "kind": "file",
       "to": "executor"
+    },
+    {
+      "from": "tests",
+      "fromTests": true,
+      "kind": "file",
+      "to": "fuzz"
     }
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "889584f9466b8b5008a6c5fde4fdef51cdcb3393",
-    "tracked": 74
+    "commit": "8563ffb95272419a95029d4a88155717f9deca16",
+    "tracked": 82
   },
   "landings": [
     {
@@ -1896,13 +2267,26 @@
           "by": "app/index.html",
           "call": "script",
           "confidence": "ast"
+        },
+        {
+          "by": "tests/test_ui_fuzz.js",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "app/data.js",
       "writers": []
     },
     {
-      "readers": [],
+      "readers": [
+        {
+          "by": "tests/test_ui_fuzz.js",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
       "target": "app/dist/control-panel.html",
       "writers": [
         {
@@ -1917,6 +2301,12 @@
           "by": "app/index.html",
           "call": "script",
           "confidence": "ast"
+        },
+        {
+          "by": "tests/test_ui_fuzz.js",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "app/engine.js",
@@ -1949,6 +2339,12 @@
           "by": "app/index.html",
           "call": "script",
           "confidence": "ast"
+        },
+        {
+          "by": "tests/test_ui_fuzz.js",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "app/ui.js",
@@ -1968,6 +2364,10 @@
       "readers": [
         {
           "by": ".github/workflows/ci.yml",
+          "confidence": "config"
+        },
+        {
+          "by": ".github/workflows/release.yml",
           "confidence": "config"
         }
       ],
@@ -2006,16 +2406,34 @@
       "version": "1.0.1"
     },
     {
+      "name": "engine-room-dev",
+      "path": "package.json",
+      "private": true,
+      "role": "root",
+      "roleFrom": "the root manifest",
+      "version": "1.0.1"
+    },
+    {
       "name": "site",
       "path": "site/package.json",
       "private": true,
       "role": "installed",
-      "roleFrom": "door Deploy site to GitHub Pages, job build, step Install site dependencies: npm ci in site",
+      "roleFrom": "door CI, job test, step Audit site npm dependencies: npm ci in site",
       "version": "0.0.1"
     }
   ],
   "overlaps": [],
   "packageDependencies": [
+    {
+      "field": "devDependencies",
+      "kind": "registry",
+      "manifest": "package.json",
+      "name": "fast-check",
+      "purl": "pkg:npm/fast-check",
+      "range": "^4.11.0",
+      "version": "4.11.0",
+      "versionFrom": "package-lock.json"
+    },
     {
       "field": "dependencies",
       "kind": "registry",
@@ -2083,6 +2501,6 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 4,
+  "testFiles": 6,
   "unassigned": []
 }

@@ -324,7 +324,8 @@ class TestConstraintDispatchTable(unittest.TestCase):
         c = Constraint(ctype="requires_when", expr="torch_cuda==cu130", reason=None)
         # before registration: falls through to 'note'
         self.assertEqual(resolvemod._eval_constraint(c, fake_rig()).status, "note")
-        sentinel = lambda cc, rig: resolvemod.Check(cc.expr, "pass", "handled by test handler")
+        def sentinel(cc, rig):
+            return resolvemod.Check(cc.expr, "pass", "handled by test handler")
         resolvemod._HANDLERS.append((lambda cc: "torch_cuda==cu130" in cc.expr, sentinel))
         try:
             chk = resolvemod._eval_constraint(c, fake_rig())

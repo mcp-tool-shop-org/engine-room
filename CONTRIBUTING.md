@@ -21,8 +21,7 @@ backend) or wiring up **a new recipe kind**.
 - **Every irreversible step needs a named, honest compensator.** It is recorded on the ledger
   *before* it runs, and teardown is newest-first and identity-verified. Do not add a side effect
   without its undo.
-- **Verify before you push:** `python -m unittest discover tests` (stdlib, no install). Keep the
-  existing tests green.
+- **Verify before you push:** `python -m unittest discover tests` (stdlib, no install), plus `ruff check .`, `pytest -W error`, and `npm test` (JS property tests) before opening a PR. Keep the existing tests green.
 
 ## The provider contract (4 functions)
 

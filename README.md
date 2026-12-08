@@ -10,6 +10,7 @@
   <a href="https://github.com/mcp-tool-shop-org/engine-room/actions/workflows/ci.yml"><img src="https://github.com/mcp-tool-shop-org/engine-room/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <a href="https://mcp-tool-shop-org.github.io/engine-room/"><img src="https://img.shields.io/badge/landing%20page-engine--room-0a7ea4" alt="Landing page"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/mcp-tool-shop-org/engine-room"><img src="https://api.scorecard.dev/projects/github.com/mcp-tool-shop-org/engine-room/badge" alt="OpenSSF Scorecard"></a>
 </p>
 
 A **recipe-driven provisioner for local AI engines.** Browse a catalog of verified, measured

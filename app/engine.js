@@ -10,9 +10,9 @@ const STATE = {
   online: true,                 // executor connected? false => read-only browser
   selectedId: null,
   filters: { q: '', kind: null, verified: false, resolvable: false, commercial: false },
-  instances: {},                // recipeId -> instance (see INSTANCE shape in data.js)
+  instances: Object.create(null), // recipeId -> instance (see INSTANCE shape in data.js)
   modal: null,                  // { type, ... }
-  draft: {},                    // recipeId -> { paramKey: value }
+  draft: Object.create(null),   // recipeId -> { paramKey: value }
 };
 
 /* ---- icons (inline, no external assets) ---- */
@@ -35,8 +35,8 @@ const recipeById = (id) => RECIPES.find(r => r.id === id);
 
 /* draft config accessor (initialized lazily from recipe params) */
 function draftFor(recipe) {
-  if (!STATE.draft[recipe.id]) {
-    const d = {};
+  if (!Object.hasOwn(STATE.draft, recipe.id)) {
+    const d = Object.create(null);
     recipe.params.forEach(p => { d[p.key] = p.value; });
     STATE.draft[recipe.id] = d;
   }
@@ -45,7 +45,7 @@ function draftFor(recipe) {
 
 /* ---- instance lifecycle helpers ---- */
 function ensureInstance(recipe) {
-  if (!STATE.instances[recipe.id]) {
+  if (!Object.hasOwn(STATE.instances, recipe.id)) {
     STATE.instances[recipe.id] = {
       recipeId: recipe.id, state: 'idle', phase: '', steps: [],
       telemetry: null, ledger: [], andon: null, lineage: null,
@@ -59,7 +59,7 @@ function setTimer(inst, fn, ms) { const t = setTimeout(fn, ms); inst._timers.pus
 
 /* states that mean "busy / mid-flight" (used for spinner + non-blocking display) */
 const BUSY = new Set(['resolving','materializing','activating','producing','applying','bringing-up','measuring','tearing-down','rolling-back']);
-const TERMINAL_GOOD = { 'launchable-server':'ready', 'batch-producer':'done', 'modifier':'applied', 'router-fleet':'ready' };
+const TERMINAL_GOOD = Object.assign(Object.create(null), { 'launchable-server':'ready', 'batch-producer':'done', 'modifier':'applied', 'router-fleet':'ready' });
 
 /* Fallback meta for a recipe_kind the panel has no handler for (a 5th kind the
  * knowledge base grows that this build predates). Every consumer reads
@@ -68,9 +68,9 @@ const TERMINAL_GOOD = { 'launchable-server':'ready', 'batch-producer':'done', 'm
 const UNKNOWN_KIND_META = { label: 'unsupported', verb: 'Run', running: 'Stop', glyph: 'unknown', axisLabel: '—', unsupported: true };
 function kindMeta(recipe) {
   const k = recipe && recipe.kind;
-  return (k && KIND_META[k]) || UNKNOWN_KIND_META;
+  return (k && Object.hasOwn(KIND_META, k) && KIND_META[k]) || UNKNOWN_KIND_META;
 }
-function isSupportedKind(recipe) { return !!(recipe && KIND_META[recipe.kind]); }
+function isSupportedKind(recipe) { return !!(recipe && recipe.kind && Object.hasOwn(KIND_META, recipe.kind)); }
 
 /* ============================================================================
  * PLANS — per recipe action, the ordered steps the simulation walks.
@@ -365,7 +365,7 @@ const SIM = {
 
   // ready->stale drift (cheap re-probe, not a full re-measure)
   driftDetected(recipe) {
-    const inst = STATE.instances[recipe.id];
+    const inst = Object.hasOwn(STATE.instances, recipe.id) ? STATE.instances[recipe.id] : null;
     if (!inst || inst.state !== 'ready') return;
     inst.state = 'stale';
     inst.phase = 'driver bumped 581 → 610.47 — outside compat band';
@@ -373,7 +373,7 @@ const SIM = {
     render();
   },
   reProbe(recipe) {
-    const inst = STATE.instances[recipe.id];
+    const inst = Object.hasOwn(STATE.instances, recipe.id) ? STATE.instances[recipe.id] : null;
     if (!inst) return;
     inst.state = 'measuring'; inst.phase = 're-probing (cheap, 256-tok)';
     render();
@@ -412,7 +412,7 @@ const SIM = {
 
   // stop / teardown: run compensators newest-first
   beginTeardown(recipe) {
-    const inst = STATE.instances[recipe.id];
+    const inst = Object.hasOwn(STATE.instances, recipe.id) ? STATE.instances[recipe.id] : null;
     if (!inst) return;
     // identity-verified confirm for a server stop (names what's being stopped)
     if (recipe.kind === 'launchable-server' && inst.state === 'ready') {
@@ -440,7 +440,7 @@ const SIM = {
 
   // rollback from a halt: replay the ledger (same machinery, different banner)
   rollback(recipe) {
-    const inst = STATE.instances[recipe.id];
+    const inst = Object.hasOwn(STATE.instances, recipe.id) ? STATE.instances[recipe.id] : null;
     if (!inst || !inst.ledger.length) return;
     inst.state = 'rolling-back'; inst.phase = 'replaying compensators from the ledger'; inst.andon = null;
     const order = [...inst.ledger].reverse();

@@ -6,8 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write       # for GitHub Release creation
-  id-token: write       # for npm provenance via Sigstore OIDC
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -15,64 +14,95 @@ concurrency:
 
 jobs:
   release:
-    name: Publish to npm (Trusted Publishing / OIDC)
+    name: Publish to npm & create signed immutable GitHub Release
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: npm   # the npm package lives in npm/ (the repo itself is Python)
+    permissions:
+      contents: write       # for draft-first immutable GitHub Release + asset upload
+      id-token: write       # for npm OIDC Trusted Publishing & keyless Cosign
+      attestations: write   # for SLSA build provenance attestation
 
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Setup Node
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Install npm >=11.5 in sandbox for OIDC trusted-publishing auth
-        run: |
-          # Node 22's bundled npm 10.9 races on its own arborist rebuild during
-          # an in-place `npm install -g npm@latest`. Install npm@latest into a
-          # sandbox dir and prepend its bin to PATH; the system npm is untouched.
-          SANDBOX="$HOME/.npm-cli-sandbox"
-          mkdir -p "$SANDBOX"
-          pushd "$SANDBOX" >/dev/null
-          echo '{"name":"npm-cli-sandbox","version":"0.0.0","private":true}' > package.json
-          npm install --no-save --no-audit --no-fund --silent npm@latest
-          popd >/dev/null
-          echo "$SANDBOX/node_modules/.bin" >> "$GITHUB_PATH"
-          "$SANDBOX/node_modules/.bin/npm" --version
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
 
-      - name: Verify tag matches package.json version
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e838389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Verify npm >=11.5 for OIDC trusted-publishing auth
+        run: |
+          npm --version
+          node -e "const [maj,min]=require('child_process').execSync('npm -v',{encoding:'utf8'}).trim().split('.').map(Number); if(maj<11||(maj===11&&min<5)) throw new Error('npm>=11.5 required for OIDC trusted publishing');"
+
+      - name: Verify tag matches package manifests
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          PKG_VERSION=$(node -p "require('./package.json').version")
+          PKG_VERSION=$(node -p "require('./npm/package.json').version")
+          PY_VERSION=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
           TAG_VERSION="${GITHUB_REF_NAME#v}"
-          echo "Tag: ${GITHUB_REF_NAME} -> ${TAG_VERSION}  |  package.json: ${PKG_VERSION}"
-          if [ "${PKG_VERSION}" != "${TAG_VERSION}" ]; then
-            echo "::error::Tag ${TAG_VERSION} does not match package.json version ${PKG_VERSION}"
+          echo "Tag: ${GITHUB_REF_NAME} -> ${TAG_VERSION}  |  npm: ${PKG_VERSION}  |  pypi: ${PY_VERSION}"
+          if [ "${PKG_VERSION}" != "${TAG_VERSION}" ] || [ "${PY_VERSION}" != "${TAG_VERSION}" ]; then
+            echo "::error::Tag ${TAG_VERSION} does not match npm (${PKG_VERSION}) or pyproject (${PY_VERSION})"
             exit 1
           fi
 
-      - name: Smoke-check the wrapper
-        run: node --check bin/engine-room.mjs
-
-      - name: npm pack dry-run (verify shape)
-        run: npm pack --dry-run
+      - name: Smoke-check npm wrapper & build release artifacts
+        run: |
+          node --check npm/bin/engine-room.mjs
+          npm --prefix npm pack --dry-run
+          mkdir -p dist
+          uv build --out-dir dist
+          npm --prefix npm pack --pack-destination "${GITHUB_WORKSPACE}/dist"
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          ls -la dist/
 
       - name: Publish to npm with provenance (OIDC trusted publisher)
+        if: startsWith(github.ref, 'refs/tags/')
+        working-directory: npm
         run: npm publish --provenance --access public
 
-      - name: Create GitHub Release
+      - name: Create draft GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
+            --draft \
+            --verify-tag \
             --title "engine-room ${GITHUB_REF_NAME}" \
-            --generate-notes \
-            --verify-tag
+            --generate-notes
+
+      - name: Sign release artifacts with keyless Cosign
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          for f in dist/*; do
+            [ -f "$f" ] || continue
+            case "$f" in *.sigstore.json) continue ;; esac
+            cosign sign-blob --yes --bundle "${f}.sigstore.json" "$f"
+          done
+
+      - name: Attest SLSA build provenance
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'dist/*'
+
+      - name: Upload signed assets and publish immutable release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
+          gh release edit "${GITHUB_REF_NAME}" --draft=false
