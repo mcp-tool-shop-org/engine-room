@@ -43,116 +43,33 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 8,
+      "added": 0,
       "assigned": 0,
-      "changed": 16,
+      "changed": 10,
       "moved": 0,
-      "parts": 6,
+      "parts": 4,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "import-added",
-        "sentence": "fuzz now imports executor.",
-        "subjects": [
-          "fuzz",
-          "executor"
-        ]
-      },
-      {
-        "kind": "import-added",
-        "sentence": "tests now imports fuzz.",
-        "subjects": [
-          "tests",
-          "fuzz"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "CI's push trigger now also names `app/**`, `fuzz/**`, `package-lock.json`, `package.json` and `uv.lock`.",
-        "subjects": [
-          ".github/workflows/ci.yml"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "CI now also runs executor/cli.py, tests/test_ui_fuzz.js and verify.py.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "executor/cli.py",
-          "tests/test_ui_fuzz.js",
-          "verify.py"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "CI now also checks executor/ and fuzz/.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "executor/",
-          "fuzz/"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "And 1 more change to a door.",
-        "subjects": []
-      },
-      {
-        "kind": "landing",
-        "sentence": "app/data.js is now also read by tests/test_ui_fuzz.js.",
-        "subjects": [
-          "app/data.js",
-          "tests/test_ui_fuzz.js"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "app/dist/control-panel.html is now read by tests/test_ui_fuzz.js.",
-        "subjects": [
-          "app/dist/control-panel.html",
-          "tests/test_ui_fuzz.js"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "app/engine.js is now also read by tests/test_ui_fuzz.js.",
-        "subjects": [
-          "app/engine.js",
-          "tests/test_ui_fuzz.js"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 2 more new writers and readers of places.",
-        "subjects": []
-      },
-      {
-        "kind": "part",
-        "sentence": "fuzz is a new part, drawn from `fuzz/**`.",
-        "subjects": [
-          "fuzz"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "8 files added and 16 changed content, across 6 parts.",
+        "sentence": "Nothing structural changed since 2026-12-08; 10 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "889584f9466b8b5008a6c5fde4fdef51cdcb3393",
-      "generatedAt": "2026-12-05T18:16:21.001Z"
+      "commit": "8563ffb95272419a95029d4a88155717f9deca16",
+      "generatedAt": "2026-12-08T16:11:30.473Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [],
   "changesTogetherNote": [
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "8563ffb95272419a95029d4a88155717f9deca16",
+  "commit": "8d0a39a84a72ef9942a7aa129a143fa1f7f7feef",
   "defaultBranch": "main",
   "derived": "9 parts, in Python (14 files), JavaScript (8 files), CSS (3 files), HTML (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 6 doors; the busiest is CI, which reaches 4 parts. It publishes @mcptoolshop/engine-room to npm. It deploys a site to GitHub Pages. People run engine-room and er.",
   "doors": [
@@ -368,7 +285,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-08T16:11:30.473Z",
+  "generatedAt": "2026-12-09T03:39:30.853Z",
   "limits": [
     "1 import could not be resolved: `verify.py` imports a path built at run time.",
     "2 writes use paths built at run time and are not named here.",

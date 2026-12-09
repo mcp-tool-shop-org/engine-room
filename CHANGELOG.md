@@ -13,6 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+## [1.0.2] - 2026-12-08
+
+### Security
+
+- **OpenSSF Scorecard & Best Practices hardening:** Added weekly Scorecard workflow (`.github/workflows/scorecard.yml`), Dependabot configuration, SLSA build provenance attestation, keyless Cosign release signing, draft-first immutable GitHub Releases, and response SLAs in `SECURITY.md`, earning the OpenSSF Best Practices passing badge.
+- **Supply-chain & CI pinning:** Pinned GitHub Actions to commit SHAs, added `uv.lock` and `package-lock.json` lockfiles, upgraded Node to 24 and npm dependency audits (`npm audit --audit-level=low`), and pinned `@dogfood-lab/atlas@1.28.0`.
+- **Fuzzing & static analysis:** Added Python fuzz target and corpus tests (`fuzz/fuzz_engine_room.py`, `tests/test_fuzz_corpus.py`), JS `fast-check` property-based UI fuzz suite (`tests/test_ui_fuzz.js`), `ruff` linting, and `pytest -W error` CI checks; resolved 8 npm audit vulnerabilities in `site/`.
+
+### Fixed
+
+- **Release packaging tarball target:** Fixed `.github/workflows/release.yml` so `npm pack` runs inside `npm/` (`@mcptoolshop/engine-room`) instead of packing the private root `engine-room-dev` manifest.
+
 ## [1.0.1] - 2026-10-14
 
 ### Fixed
@@ -93,5 +105,7 @@ provisioner for local AI engines.
   artifact URLs it points at are trusted inputs until content-addressed vendoring
   lands.
 
-[Unreleased]: https://github.com/mcp-tool-shop-org/engine-room/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/mcp-tool-shop-org/engine-room/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/mcp-tool-shop-org/engine-room/releases/tag/v1.0.2
+[1.0.1]: https://github.com/mcp-tool-shop-org/engine-room/releases/tag/v1.0.1
 [1.0.0]: https://github.com/mcp-tool-shop-org/engine-room/releases/tag/v1.0.0

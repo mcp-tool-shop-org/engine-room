@@ -159,18 +159,23 @@
     "definition": "commits is how many commits in the window touch the file, including merges and commits dropped from coupling. lines is added plus deleted in those commits.",
     "files": [
       {
-        "commits": 9,
-        "lines": 62,
+        "commits": 1,
+        "lines": 25,
+        "path": ".github/dependabot.yml"
+      },
+      {
+        "commits": 10,
+        "lines": 116,
         "path": ".github/workflows/ci.yml"
       },
       {
-        "commits": 1,
-        "lines": 6,
+        "commits": 2,
+        "lines": 29,
         "path": ".github/workflows/pages.yml"
       },
       {
-        "commits": 1,
-        "lines": 4,
+        "commits": 2,
+        "lines": 104,
         "path": ".github/workflows/release.yml"
       },
       {
@@ -180,8 +185,23 @@
       },
       {
         "commits": 1,
+        "lines": 1,
+        "path": ".gitignore"
+      },
+      {
+        "commits": 1,
         "lines": 6,
         "path": "CHANGELOG.md"
+      },
+      {
+        "commits": 1,
+        "lines": 3,
+        "path": "CONTRIBUTING.md"
+      },
+      {
+        "commits": 2,
+        "lines": 2,
+        "path": "README.md"
       },
       {
         "commits": 1,
@@ -190,37 +210,47 @@
       },
       {
         "commits": 1,
-        "lines": 2,
+        "lines": 6,
+        "path": "SECURITY.md"
+      },
+      {
+        "commits": 2,
+        "lines": 104,
         "path": "app/dist/control-panel.html"
       },
       {
         "commits": 1,
-        "lines": 2,
-        "path": "app/ui.js"
-      },
-      {
-        "commits": 5,
-        "lines": 200,
-        "path": "atlas/README.md"
+        "lines": 24,
+        "path": "app/engine.js"
       },
       {
         "commits": 2,
-        "lines": 68,
+        "lines": 80,
+        "path": "app/ui.js"
+      },
+      {
+        "commits": 6,
+        "lines": 243,
+        "path": "atlas/README.md"
+      },
+      {
+        "commits": 3,
+        "lines": 72,
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 5,
-        "lines": 631,
+        "commits": 6,
+        "lines": 836,
         "path": "atlas/page.json"
       },
       {
-        "commits": 5,
-        "lines": 1405,
+        "commits": 6,
+        "lines": 1870,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 5,
-        "lines": 3928,
+        "commits": 6,
+        "lines": 4578,
         "path": "atlas/structure.json"
       },
       {
@@ -230,12 +260,42 @@
       },
       {
         "commits": 1,
+        "lines": 45,
+        "path": "executor/providers.py"
+      },
+      {
+        "commits": 1,
+        "lines": 10,
+        "path": "executor/provision.py"
+      },
+      {
+        "commits": 1,
+        "lines": 56,
+        "path": "executor/recipes.py"
+      },
+      {
+        "commits": 1,
+        "lines": 106,
+        "path": "fuzz/fuzz_engine_room.py"
+      },
+      {
+        "commits": 1,
         "lines": 2,
         "path": "npm/package.json"
       },
       {
         "commits": 1,
-        "lines": 2,
+        "lines": 55,
+        "path": "package-lock.json"
+      },
+      {
+        "commits": 1,
+        "lines": 12,
+        "path": "package.json"
+      },
+      {
+        "commits": 2,
+        "lines": 19,
         "path": "pyproject.toml"
       },
       {
@@ -257,6 +317,31 @@
         "commits": 1,
         "lines": 2,
         "path": "site/src/content/docs/handbook/usage.md"
+      },
+      {
+        "commits": 1,
+        "lines": 3,
+        "path": "tests/test_backend.py"
+      },
+      {
+        "commits": 1,
+        "lines": 106,
+        "path": "tests/test_fuzz_corpus.py"
+      },
+      {
+        "commits": 1,
+        "lines": 2,
+        "path": "tests/test_provision.py"
+      },
+      {
+        "commits": 1,
+        "lines": 137,
+        "path": "tests/test_ui_fuzz.js"
+      },
+      {
+        "commits": 1,
+        "lines": 139,
+        "path": "uv.lock"
       }
     ]
   },
@@ -264,9 +349,9 @@
     "level": "low",
     "reason": "fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-08T16:11:30.473Z",
+  "generatedAt": "2026-12-09T03:39:30.853Z",
   "generatedFrom": {
-    "commit": "8563ffb95272419a95029d4a88155717f9deca16"
+    "commit": "8d0a39a84a72ef9942a7aa129a143fa1f7f7feef"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -287,16 +372,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "both",
-    "headDate": "2026-12-07T09:35:55-05:00",
+    "headDate": "2026-12-08T11:35:20-05:00",
     "inScopeFiles": 87,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 11,
+    "qualifyingCommits": 12,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-10T14:35:55.000Z",
+    "since": "2026-06-11T16:35:20.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",
