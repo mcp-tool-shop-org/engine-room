@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- **Release packaging tarball target:** Fixed `.github/workflows/release.yml` so `npm pack` runs inside `npm/` (`@mcptoolshop/engine-room`) instead of packing the private root `engine-room-dev` manifest.
+- **Release packaging & Cosign action pin:** Fixed `.github/workflows/release.yml` so `npm pack` runs inside `npm/` (`@mcptoolshop/engine-room`) instead of packing the private root `engine-room-dev` manifest, and pinned `sigstore/cosign-installer` to `v4.1.3` (`756fe2d`).
 
 ## [1.0.1] - 2026-10-14
 
