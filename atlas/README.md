@@ -1,25 +1,14 @@
 # engine-room: how it works
 
-Mapped at 2026-12-08 from commit 8563ffb by Atlas 1.28.0.
+Mapped at 2026-12-09 from commit 8d0a39a by Atlas 1.28.0.
 
 ## What this is
 
 9 parts, in Python (14 files), JavaScript (8 files), CSS (3 files), HTML (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 6 doors; the busiest is CI, which reaches 4 parts. It publishes @mcptoolshop/engine-room to npm. It deploys a site to GitHub Pages. People run engine-room and er.
 
-## What changed since 2026-12-05 (889584f)
+## What changed since 2026-12-08 (8563ffb)
 
-- fuzz now imports executor.
-- tests now imports fuzz.
-- CI's push trigger now also names `app/**`, `fuzz/**`, `package-lock.json`, `package.json` and `uv.lock`.
-- CI now also runs executor/cli.py, tests/test_ui_fuzz.js and verify.py.
-- CI now also checks executor/ and fuzz/.
-- And 1 more change to a door.
-- app/data.js is now also read by tests/test_ui_fuzz.js.
-- app/dist/control-panel.html is now read by tests/test_ui_fuzz.js.
-- app/engine.js is now also read by tests/test_ui_fuzz.js.
-- And 2 more new writers and readers of places.
-- fuzz is a new part, drawn from `fuzz/**`.
-- 8 files added and 16 changed content, across 6 parts.
+Nothing structural changed since 2026-12-08; 10 files changed content.
 
 ## What comes in
 

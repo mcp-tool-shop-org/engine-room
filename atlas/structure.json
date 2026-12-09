@@ -232,7 +232,7 @@
         },
         {
           "constantOnly": true,
-          "hash": "84897958a756ffe9583fe9d99e788d4f7a9b78a2e4e82db8417ba5002fdc3f0c",
+          "hash": "98e9c912e0a2de93a9fd0c75c628457879aa5786245aeeb518c795c950f24867",
           "path": "executor/__init__.py"
         },
         {
@@ -862,7 +862,7 @@
           "path": "npm/bin/engine-room.mjs"
         },
         {
-          "hash": "5df6e5ab2e9d190252ac5382c35fece05d27c57d4f5123ec14ee9ce67509e0c6",
+          "hash": "8fd4d36613e3964f1268c76fd6840934b3a847c3edf1c5d55e475e2369dcbe5b",
           "path": "npm/package.json"
         }
       ],
@@ -889,7 +889,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "e8441461c9bfe925d3eb7877340893833fc160dae4ea0b8fcb616d0cad4f6cc7",
+          "hash": "a5b54d000cb70fc449673610563872a088aab8e6d4ab25f5fe7e20094191e6ca",
           "path": "CHANGELOG.md"
         },
         {
@@ -921,7 +921,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "5bb669769240b19ece1dd91e9d5b12817e3f260a2bbeb8b63a261fe21b6ecaf7",
+          "hash": "33e14db1c9245f152ca9ba370b724a78db36d29bf047cd29b2cfd5769b410514",
           "path": "README.md"
         },
         {
@@ -933,7 +933,7 @@
           "path": "README.zh.md"
         },
         {
-          "hash": "2ede938191ab2c6143bad8ff2bbb1d731f11fa5ebbe00c2ecb4e62232f5c440a",
+          "hash": "4de418ba862ac029f972d4746b80b5f8f51655130d3a5322d293b521718d7791",
           "path": "SCORECARD.md"
         },
         {
@@ -945,19 +945,19 @@
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "55147f4ae61368633ae079fa43bfef5e0a4a6d3f70d6f68db2fcddb3f370639a",
+          "hash": "b297afcf0af36b8fc09985d555c23150576a9b2ad701e1bb85dc12a67555c3a6",
           "path": "package-lock.json"
         },
         {
-          "hash": "3a994b331fdcbb4e7e9fa35af96efb0ce579c284f9a28f2cd966d65e8d1dcba4",
+          "hash": "8525e5198a47a59d10f097f880e8286e9a4c16f674ee9410d42c9f6d34a3d73b",
           "path": "package.json"
         },
         {
-          "hash": "bcb3483680ec50ea17fed852b09a002359f680e77a17d86360e245431bf2f79b",
+          "hash": "827d46a861bc577ca7314bdc492258d258a02ffaf756dfa1f383b86a147f9e76",
           "path": "pyproject.toml"
         },
         {
-          "hash": "08ad0d6a019a4b5a9df458dbf188d9fb731a9e1d4d356ed314b0e0f4455ff1dc",
+          "hash": "4b72efaa9cb7a21f00a67279dbdda0fc6466009f63f6ceb25a8273197f7a4d3e",
           "path": "uv.lock"
         },
         {
@@ -1397,7 +1397,7 @@
         {
           "entry": "loadControlPanel",
           "entryRule": 1,
-          "hash": "1828f5e0e3d1ece7baaa352c90c1b42f0f8ca6a9883399dab320c89d76155f16",
+          "hash": "9c9e4fa9dbf4051a9e7adc54357ba909c2633be047a893899340db9a71459944",
           "importNames": [
             {
               "form": "import",
@@ -2246,7 +2246,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "8563ffb95272419a95029d4a88155717f9deca16",
+    "commit": "8d0a39a84a72ef9942a7aa129a143fa1f7f7feef",
     "tracked": 82
   },
   "landings": [
@@ -2403,7 +2403,7 @@
       "path": "npm/package.json",
       "role": "other",
       "roleFrom": "no workspace lists it and no install step Atlas reads runs in its directory",
-      "version": "1.0.1"
+      "version": "1.0.2"
     },
     {
       "name": "engine-room-dev",
@@ -2411,7 +2411,7 @@
       "private": true,
       "role": "root",
       "roleFrom": "the root manifest",
-      "version": "1.0.1"
+      "version": "1.0.2"
     },
     {
       "name": "site",
@@ -2496,7 +2496,7 @@
       "name": "@mcptoolshop/engine-room",
       "purl": "pkg:npm/%40mcptoolshop/engine-room",
       "repository": "https://github.com/mcp-tool-shop-org/engine-room",
-      "version": "1.0.1"
+      "version": "1.0.2"
     }
   ],
   "submodules": [],

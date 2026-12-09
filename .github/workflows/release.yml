@@ -61,10 +61,10 @@ jobs:
       - name: Smoke-check npm wrapper & build release artifacts
         run: |
           node --check npm/bin/engine-room.mjs
-          npm --prefix npm pack --dry-run
+          (cd npm && npm pack --dry-run)
           mkdir -p dist
           uv build --out-dir dist
-          npm --prefix npm pack --pack-destination "${GITHUB_WORKSPACE}/dist"
+          (cd npm && npm pack --pack-destination "${GITHUB_WORKSPACE}/dist")
           (cd dist && sha256sum * > SHA256SUMS.txt)
           ls -la dist/
 
