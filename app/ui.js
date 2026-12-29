@@ -19,24 +19,43 @@ function filtersActive() {
   return !!(f.q.trim() || f.kind || f.verified || f.resolvable || f.commercial);
 }
 
-/* ---------- badges ---------- */
-function badge(cls, icon, label, tipTitle, tipMono) {
-  const tip = tipTitle ? `<span class="tip"><span class="tip-k">${esc(tipTitle)}</span>${tipMono ? `<br><span class="mono">${esc(tipMono)}</span>` : ''}</span>` : '';
-  return `<span class="badge ${cls}" tabindex="0" role="note" aria-label="${esc(label)}. ${esc(tipTitle || '')} ${esc(tipMono || '')}">${icon}<span>${esc(label)}</span>${tip}</span>`;
+let srTimer = null;
+let modalOpener = null;
+
+function announce(msg, debounceMs = 0) {
+  if (srTimer) { clearTimeout(srTimer); srTimer = null; }
+  const write = () => {
+    const el = $('#sr-status');
+    if (!el) return;
+    el.textContent = msg;
+  };
+  if (debounceMs > 0) srTimer = setTimeout(write, debounceMs);
+  else write();
 }
-function trustBadges(r) {
+function announceFilterCount(debounceMs = 0) {
+  const n = filtered().length;
+  announce(`${n} recipe${n === 1 ? '' : 's'} shown`, debounceMs);
+}
+
+/* ---------- badges ---------- */
+function badge(cls, icon, label, tipTitle, tipMono, interactive = false) {
+  const tip = tipTitle ? `<span class="tip"><span class="tip-k">${esc(tipTitle)}</span>${tipMono ? `<br><span class="mono">${esc(tipMono)}</span>` : ''}</span>` : '';
+  const focusAttrs = interactive ? ` tabindex="0" role="note" aria-label="${esc(label)}. ${esc(tipTitle || '')} ${esc(tipMono || '')}"` : '';
+  return `<span class="badge ${cls}"${focusAttrs}>${icon}<span>${esc(label)}</span>${tip}</span>`;
+}
+function trustBadges(r, interactive = false) {
   const t = r.trust; let h = '';
   h += t.verified
-    ? badge('ok', ICON.check, 'verified', 'Claims grounded in a cited source', t.verifiedSource)
-    : badge('gray', ICON.dash, 'unverified', 'No cited source backing the claims');
+    ? badge('ok', ICON.check, 'verified', 'Claims grounded in a cited source', t.verifiedSource, interactive)
+    : badge('gray', ICON.dash, 'unverified', 'No cited source backing the claims', null, interactive);
   h += t.resolvable === 'yes'
-    ? badge('ok', ICON.check, 'resolvable', 'Pinned artifacts still install today')
+    ? badge('ok', ICON.check, 'resolvable', 'Pinned artifacts still install today', null, interactive)
     : t.resolvable === 'no'
-      ? badge('bad', ICON.alert, "won't resolve", 'A pinned artifact no longer installs', t.failingPin)
-      : badge('gray', ICON.dash, 'unchecked', 'Resolvability not yet probed');
+      ? badge('bad', ICON.alert, "won't resolve", 'A pinned artifact no longer installs', t.failingPin, interactive)
+      : badge('gray', ICON.dash, 'unchecked', 'Resolvability not yet probed', null, interactive);
   const cl = t.commercial === 'yes' ? 'ok' : t.commercial === 'conditional' ? 'warn' : 'bad';
   const lbl = t.commercial === 'yes' ? 'commercial' : t.commercial === 'conditional' ? 'conditional' : 'no commercial';
-  h += badge(cl, ICON.scale, lbl, 'License', t.license);
+  h += badge(cl, ICON.scale, lbl, 'License', t.license, interactive);
   return h;
 }
 
@@ -83,7 +102,7 @@ function card(r, tabStopId) {
       ${statusPill(inst)}
     </div>
     <div class="card-blurb">${esc(r.blurb)}</div>
-    <div class="badges">${trustBadges(r)}</div>
+    <div class="badges">${trustBadges(r, false)}</div>
     <div class="card-foot">
       <span class="lane">${esc(r.backend || 'inherits target')}</span>
       <span class="baseline-mini">${baseTxt}</span>
@@ -136,7 +155,7 @@ function sparkline(history, baselineV, breachLow) {
   const pts = history.map((v, i) => `${(i * stepX).toFixed(1)},${y(v).toFixed(1)}`);
   const last = history[history.length - 1];
   const breach = breachLow && last < baselineV;
-  return `<svg class="spark" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true">
+  return `<svg class="spark" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     <path class="fill" d="M0,46 ${pts.map(p => 'L' + p).join(' ')} L100,46 Z"/>
     <line class="base-line" x1="0" x2="100" y1="${y(baselineV).toFixed(1)}" y2="${y(baselineV).toFixed(1)}"/>
     <polyline class="trace ${breach ? 'breach' : ''}" points="${pts.join(' ')}"/>
@@ -149,31 +168,110 @@ function serverGauges(r, inst) {
   const vramBreach = t.vram > t.vramCeiling;
   const tickPct = 100; // ceiling tick at far right
   return `<div class="gauges">
-    <div class="gauge ${breachAxis ? 'breach' : 'ok'}">
+    <div class="gauge ${breachAxis ? 'breach' : 'ok'}" data-gauge="axis">
       <div class="gauge-h"><span class="gauge-k">${t.axis === 'tok_s' ? 'throughput' : esc(t.axis)}</span>
         <span class="tiny mono muted">baseline ≥ ${esc(t.baseline.value)} ${esc(t.baseline.unit)}</span></div>
       <div class="gauge-v mono">${esc(t.value)}<span class="unit">${esc(t.baseline.unit)}</span></div>
-      ${sparkline(t.history, t.baseline.value, true)}
-      <div class="gauge-sub"><span>${esc(t.baseline.model)}</span><span>${breachAxis ? 'BELOW baseline' : '+' + Math.round((t.value / t.baseline.value - 1) * 100) + '% vs bound'}</span></div>
+      <div class="spark-slot">${sparkline(t.history, t.baseline.value, true)}</div>
+      <div class="gauge-sub"><span>${esc(t.baseline.model)}</span><span class="gauge-delta">${breachAxis ? 'BELOW baseline' : '+' + Math.round((t.value / t.baseline.value - 1) * 100) + '% vs bound'}</span></div>
     </div>
-    <div class="gauge ${vramBreach ? 'breach' : 'ok'}">
+    <div class="gauge ${vramBreach ? 'breach' : 'ok'}" data-gauge="vram">
       <div class="gauge-h"><span class="gauge-k">VRAM</span><span class="tiny mono muted">ceiling ${esc(t.vramCeiling)} GB</span></div>
       <div class="gauge-v mono">${t.vram.toFixed(1)}<span class="unit">/ ${esc(t.vramCeiling)} GB</span></div>
-      <div class="meter" style="margin-top:14px"><div class="meter-fill ${vramBreach ? 'breach' : ''}" style="width:${vramPct}%"></div><div class="meter-tick" data-label="ceil" style="left:${tickPct}%"></div></div>
-      <div class="gauge-sub"><span>temp ${Math.round(t.temp)}°C</span><span>${Math.round(t.power)} W</span></div>
+      <div class="meter" role="meter" aria-label="VRAM usage in GB" aria-valuemin="0" aria-valuemax="${esc(t.vramCeiling)}" aria-valuenow="${t.vram.toFixed(1)}" style="margin-top:14px"><div class="meter-fill ${vramBreach ? 'breach' : ''}" style="width:${vramPct}%"></div><div class="meter-tick" data-label="ceil" style="left:${tickPct}%"></div></div>
+      <div class="gauge-sub"><span class="gauge-temp">temp ${Math.round(t.temp)}°C</span><span class="gauge-power">${Math.round(t.power)} W</span></div>
     </div>
   </div>`;
+}
+
+/* ---------- targeted live-tick DOM patchers ---------- */
+function patchCatalogStatus(r, inst) {
+  const cardEl = $(`#catalog .card[data-id="${selEsc(r.id)}"]`);
+  if (!cardEl) return false;
+  const running = !!(inst && inst.state !== 'idle');
+  if (cardEl.dataset) cardEl.dataset.running = String(running);
+  const top = cardEl.querySelector && cardEl.querySelector('.card-top');
+  if (!top) return false;
+  const html = statusPill(inst);
+  const existing = top.querySelector('.status-pill');
+  if (!html) { if (existing && existing.remove) existing.remove(); return true; }
+  const tmp = document.createElement('template');
+  tmp.innerHTML = html.trim();
+  const next = tmp.content.firstElementChild;
+  if (next) {
+    if (existing) existing.replaceWith(next);
+    else top.appendChild(next);
+  }
+  return true;
+}
+function patchStepProgress(r, inst) {
+  patchCatalogStatus(r, inst);
+  if (STATE.selectedId !== r.id) return true;
+  const listEl = $('#detail .steps');
+  if (!listEl) return false;
+  let patched = false;
+  for (let i = 0; i < (inst.steps || []).length; i++) {
+    const s = inst.steps[i];
+    if (!s.progress || s.status !== 'active') continue;
+    const stepEl = listEl.querySelector(`.step[data-step-idx="${i}"]`);
+    if (!stepEl) return false;
+    const meter = stepEl.querySelector('.step-progress .meter');
+    const fill = stepEl.querySelector('.step-progress .meter-fill');
+    const pctEl = stepEl.querySelector('.step-progress .step-pct');
+    if (!meter || !fill || !pctEl) return false;
+    const pct = Math.round((s._progress || 0) * 100);
+    meter.setAttribute('aria-valuenow', String(pct));
+    fill.style.width = `${pct}%`;
+    pctEl.textContent = `${pct}%`;
+    patched = true;
+  }
+  return patched;
+}
+function patchTelemetry(r, inst) {
+  patchCatalogStatus(r, inst);
+  if (STATE.selectedId !== r.id) return true;
+  const t = inst && inst.telemetry;
+  if (!t) return true;
+  const axisEl = $('#detail [data-gauge="axis"]');
+  const vramEl = $('#detail [data-gauge="vram"]');
+  if (!axisEl || !vramEl) return false;
+  const breachAxis = t.value < t.baseline.value;
+  axisEl.className = `gauge ${breachAxis ? 'breach' : 'ok'}`;
+  const axisVal = axisEl.querySelector('.gauge-v');
+  if (axisVal) axisVal.innerHTML = `${esc(t.value)}<span class="unit">${esc(t.baseline.unit)}</span>`;
+  const sparkSlot = axisEl.querySelector('.spark-slot');
+  if (sparkSlot) sparkSlot.innerHTML = sparkline(t.history, t.baseline.value, true);
+  const deltaEl = axisEl.querySelector('.gauge-delta');
+  if (deltaEl) deltaEl.textContent = breachAxis ? 'BELOW baseline' : '+' + Math.round((t.value / t.baseline.value - 1) * 100) + '% vs bound';
+
+  const vramPct = Math.min(100, (t.vram / t.vramCeiling) * 100);
+  const vramBreach = t.vram > t.vramCeiling;
+  vramEl.className = `gauge ${vramBreach ? 'breach' : 'ok'}`;
+  const vramVal = vramEl.querySelector('.gauge-v');
+  if (vramVal) vramVal.innerHTML = `${t.vram.toFixed(1)}<span class="unit">/ ${esc(t.vramCeiling)} GB</span>`;
+  const vramMeter = vramEl.querySelector('.meter');
+  if (vramMeter) vramMeter.setAttribute('aria-valuenow', t.vram.toFixed(1));
+  const vramFill = vramEl.querySelector('.meter-fill');
+  if (vramFill) {
+    vramFill.className = `meter-fill ${vramBreach ? 'breach' : ''}`;
+    vramFill.style.width = `${vramPct}%`;
+  }
+  const tempEl = vramEl.querySelector('.gauge-temp');
+  if (tempEl) tempEl.textContent = `temp ${Math.round(t.temp)}°C`;
+  const powerEl = vramEl.querySelector('.gauge-power');
+  if (powerEl) powerEl.textContent = `${Math.round(t.power)} W`;
+  return true;
 }
 
 /* ---------- steps ---------- */
 function stepsList(inst) {
   if (!inst.steps.length) return '';
-  return `<ul class="steps">${inst.steps.map(s => {
+  return `<ul class="steps">${inst.steps.map((s, i) => {
     // determinate progress for a progress:true step that is active (or completed)
     const showBar = s.progress && (s.status === 'active' || (s.status === 'ok' && s._progress != null));
     const pct = Math.round((s._progress || 0) * 100);
-    const bar = showBar ? `<div class="step-progress"><div class="meter"><div class="meter-fill" style="width:${pct}%"></div></div><span class="step-pct mono">${pct}%</span></div>` : '';
-    return `<li class="step" data-st="${esc(s.status)}">
+    const bar = showBar ? `<div class="step-progress"><div class="meter" role="progressbar" aria-label="${esc(s.label)} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="meter-fill" style="width:${pct}%"></div></div><span class="step-pct mono">${pct}%</span></div>` : '';
+    return `<li class="step" data-step-idx="${i}" data-st="${esc(s.status)}">
     <span class="step-ico">${s.status === 'ok' ? ICON.check : s.status === 'fail' ? ICON.x : ''}</span>
     <span class="step-body"><div class="step-label">${esc(s.label)}</div><div class="step-cmd mono">${esc(s.cmd)}</div>${bar}</span>
   </li>`; }).join('')}</ul>`;
@@ -204,13 +302,14 @@ function andonBanner(r, inst) {
   if (!inst || !inst.andon) return '';
   const a = inst.andon;
   const canRollback = inst.ledger.length > 0;
+  const dis = STATE.online ? '' : ' disabled';
   return `<div class="andon" role="alert" id="andon-focus" tabindex="-1">
     <div class="andon-top"><span class="andon-light"></span><span class="andon-title">${ICON.alert} Andon — line stopped</span></div>
     <div class="andon-contrast"><span class="exp">You expected ${esc(a.expected)} —</span> <span class="because">it halted because ${esc(a.because)}.</span>
       ${a.pin ? `<span class="pin mono">${esc(a.pin)}</span>` : ''}</div>
     <div class="andon-actions">
-      <button class="btn btn-danger needs-exec" data-act="${esc(a.recovery.event)}" data-id="${esc(r.id)}">${esc(a.recovery.label)}</button>
-      ${canRollback ? `<button class="btn btn-ghost needs-exec" data-act="rollback" data-id="${esc(r.id)}">Roll back ${inst.ledger.length} step${inst.ledger.length > 1 ? 's' : ''}</button>` : `<button class="btn btn-ghost" data-act="deselect">Dismiss</button>`}
+      <button class="btn btn-danger needs-exec" data-act="${esc(a.recovery.event)}" data-id="${esc(r.id)}"${dis}>${esc(a.recovery.label)}</button>
+      ${canRollback ? `<button class="btn btn-ghost needs-exec" data-act="rollback" data-id="${esc(r.id)}"${dis}>Roll back ${inst.ledger.length} step${inst.ledger.length > 1 ? 's' : ''}</button>` : `<button class="btn btn-ghost" data-act="deselect">Dismiss</button>`}
     </div>
   </div>`;
 }
@@ -261,11 +360,14 @@ function instrument(r, inst) {
   }
   if (r.kind === 'batch-producer' && (terminal || inst.telemetry?.bpw)) {
     const t = inst.telemetry || {};
+    const bpwCeil = t.bpwCeil || 4.6;
+    const bpwVal = t.bpw ?? r.baselines[0]?.value ?? 4.52;
+    const bpwPct = Math.min(100, Math.max(0, (Number(bpwVal) / bpwCeil) * 100));
     const wall = Math.round((inst.steps.reduce((a, s) => a + (s.dur || 0), 0)) / 1000 * 9.4);
     const written = inst.state === 'done';
     return `<div class="section"><h3 class="section-h">Producer output</h3>
       <div class="gauges" style="margin-bottom:14px">
-        <div class="gauge ok"><div class="gauge-h"><span class="gauge-k">bits / weight</span><span class="tiny mono muted">target ≤ ${t.bpwCeil || 4.6}</span></div><div class="gauge-v mono">${(t.bpw ?? r.baselines[0]?.value ?? '—')}<span class="unit">bpw</span></div><div class="meter mt12"><div class="meter-fill" style="width:${((t.bpw||4.52)/(t.bpwCeil||4.6))*100}%"></div><div class="meter-tick" data-label="ceil" style="left:100%"></div></div></div>
+        <div class="gauge ok"><div class="gauge-h"><span class="gauge-k">bits / weight</span><span class="tiny mono muted">target ≤ ${bpwCeil}</span></div><div class="gauge-v mono">${(t.bpw ?? r.baselines[0]?.value ?? '—')}<span class="unit">bpw</span></div><div class="meter mt12" role="meter" aria-label="Bits per weight" aria-valuemin="0" aria-valuemax="${esc(bpwCeil)}" aria-valuenow="${esc(bpwVal)}"><div class="meter-fill" style="width:${bpwPct}%"></div><div class="meter-tick" data-label="ceil" style="left:100%"></div></div></div>
         <div class="gauge"><div class="gauge-h"><span class="gauge-k">build wall-clock</span></div><div class="gauge-v mono">${wall}<span class="unit">s</span></div><div class="gauge-sub mt12"><span>golden: ${esc(r.golden.kind)}</span><span>${written ? 'PASS' : '—'}</span></div></div>
       </div>
       <div class="outfile ${written ? 'written' : ''}">${written ? ICON.check : ICON.dash}<span class="mono">${esc(r.outputPath)}</span>${written ? `<span class="hash mono">${esc(inst.fileHash || '')}</span>` : '<span class="hash">not written yet</span>'}</div>
@@ -355,14 +457,15 @@ function renderDetail(animate) {
 
   col.innerHTML = `<div class="detail ${animate ? 'anim' : ''}">
     <div class="detail-scroll">
+      <button type="button" class="btn btn-ghost detail-back" data-act="back-to-catalog">Back to catalog</button>
       <div class="dh-top">
         <div style="flex:1">
           <div class="row"><span class="kind-tag" data-kind="${esc(r.kind)}">${esc(km.label)}</span> ${statusPill(inst)}</div>
-          <div class="dh-title mt8">${esc(r.name)}</div>
+          <h2 class="dh-title mt8">${esc(r.name)}</h2>
           <div class="dh-sub">${esc(r.blurb)}</div>
         </div>
       </div>
-      <div class="dh-badges">${trustBadges(r)}</div>
+      <div class="dh-badges">${trustBadges(r, true)}</div>
       ${contradiction ? `<div class="lineage" style="background:var(--andon-dim);border-color:var(--andon);color:var(--ink)">${ICON.alert}<span>Verified <b>but won't resolve</b> — the claim is sound; the pinned artifact is gone. Re-resolve to use it.</span></div>` : ''}
       ${inst && inst.state === 'disconnected' ? `<div class="conn-lost" role="status">${ICON.plug}<span><b>Connection lost.</b> The executor disconnected while this was ${esc((inst._wasBusy || 'running').replace(/-/g,' '))}. The last reading is frozen — no gauges stream offline, and the run's outcome can't be confirmed. Reconnect the executor to start clean.</span></div>` : ''}
       ${inst && inst.lineage ? `<div class="lineage">${ICON.check}<span>${esc(inst.lineage.from)}</span><span class="arrow">→</span><span>${esc(inst.lineage.to)}</span></div>` : ''}
@@ -403,6 +506,7 @@ function renderChrome() {
   document.documentElement.dataset.theme = STATE.theme;
   $('#theme-ico').innerHTML = STATE.theme === 'dark' ? ICON.sun : ICON.moon;
   const ex = $('#exec'); ex.dataset.online = STATE.online;
+  ex.setAttribute('aria-pressed', String(!!STATE.online));
   ex.querySelector('.exec-label').textContent = STATE.online ? 'Executor connected' : 'Offline — read-only';
   $('#readonly-banner').hidden = STATE.online;
   // filter chip states
@@ -411,32 +515,71 @@ function renderChrome() {
 }
 
 /* ---------- modal ---------- */
+function closeModal(callback) {
+  const opener = modalOpener;
+  modalOpener = null;
+  STATE.modal = null;
+  renderModal();
+  if (typeof callback === 'function') callback();
+  if (!STATE.modal && opener && typeof opener.focus === 'function' && opener.isConnected !== false) {
+    try { opener.focus(); } catch (_) {}
+  }
+}
 function renderModal() {
   const host = $('#modal-host');
+  if (!host) return;
   const m = STATE.modal;
-  if (!m) { host.innerHTML = ''; return; }
+  if (!m) {
+    const existing = host.querySelector ? host.querySelector('dialog') : null;
+    if (existing && typeof existing.close === 'function' && existing.open) {
+      try { existing.close(); } catch (_) {}
+    }
+    host.innerHTML = '';
+    return;
+  }
+  if (!modalOpener && typeof document !== 'undefined' && document.activeElement && document.activeElement !== document.body) {
+    modalOpener = document.activeElement;
+  }
+  let cls = 'modal';
   let inner = '';
   if (m.type === 'gate') {
     const c = m.comp;
-    inner = `<div class="modal modal-gate" role="alertdialog" aria-labelledby="m-h" aria-describedby="m-d">
-      <div class="modal-h" id="m-h"><span class="warn-ico">${ICON.alert}</span> Human gate required</div>
+    cls = 'modal modal-gate';
+    inner = `<div class="modal-inner">
+      <h2 class="modal-h" id="m-h"><span class="warn-ico">${ICON.alert}</span> Human gate required</h2>
       <p id="m-d" class="muted mt8" style="font-size:13.5px">This step can’t be scoped to engine-room alone. Approve the blast radius before it runs.</p>
       <div class="blast"><span class="blast-k">Blast radius</span>${esc(c.blastRadius)}</div>
       <div class="comp-row"><div class="comp-top"><span class="comp-label">${esc(c.label)}</span><span class="comp-gate">human-gated</span></div><div class="comp-cmd mono">$ ${esc(c.cmd)}</div><div class="comp-post">undo post-state: <b>${esc(c.postState)}</b></div></div>
-      <div class="modal-actions"><button class="btn btn-ghost" data-act="gate-cancel">Cancel</button><button class="btn btn-warn" data-act="gate-approve" autofocus>Approve — I own this</button></div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="gate-cancel">Cancel</button><button type="button" class="btn btn-warn" data-act="gate-approve" autofocus>Approve — I own this</button></div>
     </div>`;
   } else if (m.type === 'stop') {
     const r = recipeById(m.recipeId); const inst = Object.hasOwn(STATE.instances, m.recipeId) ? STATE.instances[m.recipeId] : null;
-    inner = `<div class="modal modal-danger" role="alertdialog" aria-labelledby="m-h" aria-describedby="m-d">
-      <div class="modal-h" id="m-h"><span class="danger-ico">${ICON.alert}</span> Stop ${esc(r.name)}?</div>
+    cls = 'modal modal-danger';
+    inner = `<div class="modal-inner">
+      <h2 class="modal-h" id="m-h"><span class="danger-ico">${ICON.alert}</span> Stop ${esc(r.name)}?</h2>
       <p id="m-d" class="muted mt8" style="font-size:13.5px">Identity-verified so you don’t stop the wrong thing:</p>
       <div class="comp-row"><div class="comp-cmd mono">$ er stop --pid ${esc(inst.pid)} --port ${esc(r.port)}</div><div class="comp-post"><b>Stops engine-room’s server on :${esc(r.port)} (pid ${esc(inst.pid)})</b> — not any other ${esc(r.name.split(' ')[0])} you’re running.</div></div>
       <p class="tiny muted">Then compensators run newest-first: per-instance shim removed, PATH restored (your global PATH was never touched).</p>
-      <div class="modal-actions"><button class="btn btn-ghost" data-act="stop-cancel">Keep running</button><button class="btn btn-danger" data-act="stop-confirm" autofocus>Stop &amp; tear down</button></div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="stop-cancel">Keep running</button><button type="button" class="btn btn-danger" data-act="stop-confirm" autofocus>Stop &amp; tear down</button></div>
     </div>`;
   }
-  host.innerHTML = `<div class="modal-scrim" data-act="scrim">${inner}</div>`;
-  const f = host.querySelector('[autofocus]'); if (f) f.focus();
+  host.innerHTML = `<dialog class="${cls}" role="alertdialog" aria-modal="true" aria-labelledby="m-h" aria-describedby="m-d" data-act="scrim">${inner}</dialog>`;
+  const dlg = host.querySelector ? host.querySelector('dialog') : null;
+  if (dlg) {
+    if (typeof dlg.showModal === 'function') {
+      try { if (!dlg.open) dlg.showModal(); } catch (_) { if (dlg.setAttribute) dlg.setAttribute('open', ''); }
+    } else if (typeof dlg.setAttribute === 'function') {
+      dlg.setAttribute('open', '');
+    }
+    if (typeof dlg.addEventListener === 'function') {
+      dlg.addEventListener('cancel', (ev) => {
+        ev.preventDefault();
+        closeModal(STATE.modal && STATE.modal.onCancel);
+      });
+    }
+    const f = dlg.querySelector ? dlg.querySelector('[autofocus]') : null;
+    if (f && typeof f.focus === 'function') f.focus();
+  }
 }
 
 /* ---------- toasts ---------- */
@@ -475,6 +618,13 @@ document.addEventListener('click', (e) => {
   const act = t.dataset.act, id = t.dataset.id, r = id && recipeById(id);
   switch (act) {
     case 'select': selectRecipe(id); break;
+    case 'back-to-catalog': {
+      const main = $('#main');
+      if (main) main.classList.remove('detail-open');
+      const cardEl = STATE.selectedId ? $(`.card[data-id="${selEsc(STATE.selectedId)}"]`) : $('#catalog .card');
+      if (cardEl && typeof cardEl.focus === 'function') cardEl.focus();
+      break;
+    }
     case 'deselect': { const inst = Object.hasOwn(STATE.instances, STATE.selectedId) ? STATE.instances[STATE.selectedId] : null; if (inst) inst.andon = null; renderDetail(false); break; }
     case 'preflight': SIM.preflight(r); break;
     case 'run': SIM.run(r); break;
@@ -484,11 +634,11 @@ document.addEventListener('click', (e) => {
     case 'teardown': SIM.beginTeardown(r); break;
     case 'drift': SIM.driftDetected(r); break;
     case 'reProbe': SIM.reProbe(r); break;
-    case 'gate-approve': STATE.modal && STATE.modal.onApprove(); break;
-    case 'gate-cancel': STATE.modal && STATE.modal.onCancel(); break;
-    case 'stop-confirm': STATE.modal && STATE.modal.onConfirm(); break;
-    case 'stop-cancel': STATE.modal = null; renderModal(); break;
-    case 'scrim': if (e.target === t) { if (STATE.modal?.onCancel) STATE.modal.onCancel(); else { STATE.modal = null; renderModal(); } } break;
+    case 'gate-approve': { const cb = STATE.modal && STATE.modal.onApprove; closeModal(cb); break; }
+    case 'gate-cancel': { const cb = STATE.modal && STATE.modal.onCancel; closeModal(cb); break; }
+    case 'stop-confirm': { const cb = STATE.modal && STATE.modal.onConfirm; closeModal(cb); break; }
+    case 'stop-cancel': closeModal(); break;
+    case 'scrim': if (e.target === t) { closeModal(STATE.modal && STATE.modal.onCancel); } break;
     case 'toggle-theme': STATE.theme = STATE.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('er-theme', STATE.theme); renderChrome(); break;
     case 'toggle-exec':
       STATE.online = !STATE.online;
@@ -496,10 +646,11 @@ document.addEventListener('click', (e) => {
       // so gauges stop streaming; going online clears the frozen 'disconnected' limbo.
       if (STATE.online) SIM.goOnline(); else SIM.goOffline();
       render();
+      announce(STATE.online ? 'Executor connected — running enabled.' : 'Executor offline — read-only mode.');
       break;
-    case 'filter-kind': STATE.filters.kind = STATE.filters.kind === t.dataset.filterKind ? null : t.dataset.filterKind; renderChrome(); renderCatalog(); break;
-    case 'filter-flag': STATE.filters[t.dataset.filterFlag] = !STATE.filters[t.dataset.filterFlag]; renderChrome(); renderCatalog(); break;
-    case 'clear-filters': STATE.filters = { q: '', kind: null, verified: false, resolvable: false, commercial: false }; { const sb = $('#search'); if (sb) sb.value = ''; } renderChrome(); renderCatalog(); break;
+    case 'filter-kind': STATE.filters.kind = STATE.filters.kind === t.dataset.filterKind ? null : t.dataset.filterKind; renderChrome(); renderCatalog(); announceFilterCount(); break;
+    case 'filter-flag': STATE.filters[t.dataset.filterFlag] = !STATE.filters[t.dataset.filterFlag]; renderChrome(); renderCatalog(); announceFilterCount(); break;
+    case 'clear-filters': STATE.filters = { q: '', kind: null, verified: false, resolvable: false, commercial: false }; { const sb = $('#search'); if (sb) sb.value = ''; } renderChrome(); renderCatalog(); announceFilterCount(); break;
     case 'retry-catalog': loadCatalog(); break;
   }
 });
@@ -524,13 +675,26 @@ document.addEventListener('input', (e) => {
 document.addEventListener('input', (e) => {
   const s = e.target.closest('#search'); if (!s) return;
   STATE.filters.q = s.value; renderCatalog();
+  announceFilterCount(250);
   // keep focus in the search box after re-render
   const ns = $('#search'); if (ns && ns !== s) { ns.focus(); ns.value = s.value; }
 });
 
-// keyboard: Esc closes modal; arrows move catalog selection
+// keyboard: Esc closes modal or dismisses active tooltip without blurring; arrows move catalog selection
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && STATE.modal) { e.preventDefault(); if (STATE.modal.onCancel) STATE.modal.onCancel(); else { STATE.modal = null; renderModal(); } return; }
+  if (e.key === 'Escape' && STATE.modal) { e.preventDefault(); closeModal(STATE.modal.onCancel); return; }
+  if (e.key === 'Escape') {
+    const tipHost = (e.target && e.target.closest && e.target.closest('.badge, .has-tip'))
+      || (document.activeElement && document.activeElement.closest && document.activeElement.closest('.badge, .has-tip'));
+    const hovered = document.querySelectorAll ? [...document.querySelectorAll('.badge:hover, .has-tip:hover')] : [];
+    const targets = new Set(hovered);
+    if (tipHost) targets.add(tipHost);
+    if (targets.size) {
+      targets.forEach(el => el.setAttribute('data-tip-dismissed', 'true'));
+      e.preventDefault();
+      return;
+    }
+  }
   if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.closest('#catalog')) {
     const list = filtered(); if (!list.length) return;
     e.preventDefault();
@@ -539,12 +703,17 @@ document.addEventListener('keydown', (e) => {
     selectRecipe(list[idx].id);
     requestAnimationFrame(() => $(`.card[data-id="${selEsc(list[idx].id)}"]`)?.focus());
   }
-  // simple focus trap inside modal
-  if (e.key === 'Tab' && STATE.modal) {
-    const f = [...document.querySelectorAll('.modal button')]; if (!f.length) return;
-    const first = f[0], last = f[f.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+document.addEventListener('pointerout', (e) => {
+  const tipHost = e.target && e.target.closest && e.target.closest('[data-tip-dismissed="true"]');
+  if (tipHost && (!e.relatedTarget || !tipHost.contains(e.relatedTarget))) {
+    tipHost.removeAttribute('data-tip-dismissed');
+  }
+});
+document.addEventListener('focusout', (e) => {
+  const tipHost = e.target && e.target.closest && e.target.closest('[data-tip-dismissed="true"]');
+  if (tipHost && (!e.relatedTarget || !tipHost.contains(e.relatedTarget))) {
+    tipHost.removeAttribute('data-tip-dismissed');
   }
 });
 
