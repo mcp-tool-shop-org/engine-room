@@ -13,6 +13,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+## [1.0.3] - 2026-12-29
+
+### Security
+- Replaced shell-evaluated `run.cmd` launchers with `launch.json` + static `run.py` (`shell=False`) and control-character guards across launch paths and `_safe_extract_zip` (`#16`).
+- Added strict slug allowlisting, canonical `realpath`/`commonpath` symlink teardown containment, and CIM `CreationDate` PID identity checks in `_exe_under` (`#16`).
+- Split `release.yml` into read-only `build` -> `publish-npm` -> `release`, added `persist-credentials: false` across workflows, migrated Dependabot `pip -> uv` + `/site` security grouping, and cleared all `npm audit --audit-level=low` advisories (`#15`).
+
+### Performance
+- Eliminated N+1 SQLite queries via single-query `list_recipe_summaries` (`er list`) and batched `list_recipes` (`<= 6` queries) (`#16`).
+- Parallelized rig detection (`ThreadPoolExecutor(3)`) with single-call `nvidia-smi -q -x` XML probing and fallback (`#16`).
+
+### Accessibility & UI
+- Completed full WCAG 2.2 AA remediation across `app/` Control Panel (in-place DOM patchers, single-tab-stop catalog, native `<dialog>` modals + focus restore, AA contrast tokens, `320px` reflow, `>= 24x24px` targets, reduced-motion safety, skip link/ARIA meters/`#sr-status`, fixed `$&` escaping in `app/build.mjs`) and Starlight `site/` (`@mcptoolshop/site-theme@^2.4.1`, light-mode cyan AA tokens, `logo.alt: ''`, mobile `<details>` dismissal), enforced by zero-dep `tests/test_a11y_static.mjs` (`#15`).
+
 ## [1.0.2] - 2026-12-08
 
 ### Security

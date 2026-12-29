@@ -9,19 +9,19 @@
       "externals": 0,
       "files": [
         {
-          "hash": "29e5cd76126f1963be63e93b310535d0841b12eb90ed6c636e4bb3127026938e",
+          "hash": "3bc0021216cdcc1ca9d701ec4f67611d0dbe2eb1659e29eebb1ce58b53114460",
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "cc520fb1043eddfc53e47654a100b6db4a5d54b77bcd41c7dead4d6c2c97b2df",
+          "hash": "a08ecce8fc9ea0558cc32f5f085916e9c4b5168cbd696272a96bb27157a660bf",
           "path": ".github/workflows/ci.yml"
         },
         {
-          "hash": "88acff86939137b312f3e284cdc3611659fbc61c9f00ee4f7d31de7641a1310b",
+          "hash": "3fdf8c901efc7c001ef2ce95f1cc019118e6785c34b914444807b22041d31d89",
           "path": ".github/workflows/pages.yml"
         },
         {
-          "hash": "de6925fec719458cf0c29979e993d5f302a1fae89feb5838ec19ea4507872913",
+          "hash": "0604491b11963a6af1c7e255814ca69ba9b3516c95f01e1806843855fc04202f",
           "path": ".github/workflows/release.yml"
         },
         {
@@ -60,7 +60,7 @@
               "line": 29
             }
           ],
-          "hash": "f1a06ac7128377b77270025116d97121bd5fac7482b6059646f35968eeec9610",
+          "hash": "25ba75f34ec0294081d97f1cfce6bf9255b897dad87472df9fe178c8ee0dd744",
           "path": "app/build.mjs"
         },
         {
@@ -68,15 +68,15 @@
           "path": "app/data.js"
         },
         {
-          "hash": "9eee648e1f696e8c2fe39a110a67a9e3c458186456fc5cc2434cf148c80c1ae1",
+          "hash": "bd58b7384ae884e6be74461fad984dfbfd39cb26195ed38f3b66c0978f86a684",
           "path": "app/dist/control-panel.html"
         },
         {
-          "hash": "b0568ed0087baeb3b021d9de759cbc4454baafbbc4b17d37e5db8638c8c44356",
+          "hash": "3d4ea69dd3555c902163ef92bae3acff81aa4340d221e852164c504a2f27522e",
           "path": "app/engine.js"
         },
         {
-          "hash": "d9e27a178d110bcb35a84583800273976539f9b9ed4d9b594e428ad1ffcbfdfe",
+          "hash": "570289ce8bfc7be666cca3806463f18272b8f54dfe810125338807f9c45dea6b",
           "path": "app/index.html"
         },
         {
@@ -154,17 +154,32 @@
           "path": "app/screenshots/capture.mjs"
         },
         {
-          "hash": "b0f9471415fbaa826e8905996ec577628a0110d85d3eff40f2aafad29af43a56",
+          "hash": "f207ba81976dbf4912d9686c4b7fb48c1814d85c5d4e3008fb414f1512460954",
           "path": "app/styles.css"
         },
         {
           "failurePaths": [
             {
+              "in": "closeModal",
               "kind": "catch",
-              "line": 521
+              "line": 525
+            },
+            {
+              "in": "renderModal",
+              "kind": "catch",
+              "line": 535
+            },
+            {
+              "in": "renderModal",
+              "kind": "catch",
+              "line": 570
+            },
+            {
+              "kind": "catch",
+              "line": 672
             }
           ],
-          "hash": "b02790ee921562559315f8caa32d4b01c7a476d448088e3bd8f3121062691f6c",
+          "hash": "257c632b87d20d77f620704188a88976867e22e4515ab0d958417e86008cbeb4",
           "path": "app/ui.js"
         }
       ],
@@ -227,12 +242,12 @@
       "externals": 0,
       "files": [
         {
-          "hash": "02813b9c614b0993cebe8526955ac06688c4f5dd40c3699510177ffb936fec4f",
+          "hash": "ad55dfdcda544145ef66c4ea6d692c704d637ea9b20d9758d11e22429de861cf",
           "path": "executor/README.md"
         },
         {
           "constantOnly": true,
-          "hash": "98e9c912e0a2de93a9fd0c75c628457879aa5786245aeeb518c795c950f24867",
+          "hash": "87f48883d1a66771e6f91a460c4a489ab93241c8062ea3693812cdc655ab96bd",
           "path": "executor/__init__.py"
         },
         {
@@ -260,7 +275,7 @@
               "line": 164
             }
           ],
-          "hash": "037346f2c6afe5e882f43a8650f6c1b536ba364ba2636dccc54adb25c904441f",
+          "hash": "f7d491360a0ec24488c640674ba9b6caac36e2d3b36bcfcf22c7c1ae9c0b6ca7",
           "importOrder": [
             "executor/__init__.py",
             "executor/recipes.py",
@@ -298,7 +313,7 @@
               "calls": [
                 {
                   "line": 33,
-                  "name": "list_recipes",
+                  "name": "list_recipe_summaries",
                   "target": {
                     "file": "executor/__init__.py"
                   }
@@ -427,127 +442,142 @@
           ],
           "failurePaths": [
             {
-              "in": "_safe_extract_zip",
+              "in": "_validate_launch_path",
               "kind": "raise",
-              "line": 38
+              "line": 55
+            },
+            {
+              "in": "_validate_launch_path",
+              "kind": "raise",
+              "line": 57
             },
             {
               "in": "_safe_extract_zip",
-              "kind": "raise",
-              "line": 41
-            },
-            {
-              "in": "_safe_extract_zip",
-              "kind": "raise",
-              "line": 44
-            },
-            {
-              "in": "materialize",
-              "kind": "raise",
-              "line": 63
-            },
-            {
-              "in": "launch",
-              "kind": "raise",
-              "line": 66
-            },
-            {
-              "in": "probe",
               "kind": "raise",
               "line": 69
             },
             {
-              "in": "materialize",
+              "in": "_safe_extract_zip",
               "kind": "raise",
-              "line": 95
+              "line": 74
+            },
+            {
+              "in": "_safe_extract_zip",
+              "kind": "raise",
+              "line": 77
+            },
+            {
+              "in": "_safe_extract_zip",
+              "kind": "raise",
+              "line": 80
             },
             {
               "in": "materialize",
               "kind": "raise",
-              "line": 100
+              "line": 99
             },
             {
               "in": "launch",
               "kind": "raise",
-              "line": 129
+              "line": 102
+            },
+            {
+              "in": "probe",
+              "kind": "raise",
+              "line": 105
+            },
+            {
+              "in": "materialize",
+              "kind": "raise",
+              "line": 131
+            },
+            {
+              "in": "materialize",
+              "kind": "raise",
+              "line": 136
             },
             {
               "in": "launch",
               "kind": "raise",
-              "line": 134
+              "line": 166
+            },
+            {
+              "in": "launch",
+              "kind": "raise",
+              "line": 172
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 173
+              "line": 216
             },
             {
               "in": "probe",
               "kind": "except",
-              "line": 186
+              "line": 229
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 189
+              "line": 232
             },
             {
               "in": "probe",
               "kind": "except",
-              "line": 208
+              "line": 251
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 209
+              "line": 252
             },
             {
               "in": "probe",
               "kind": "except",
-              "line": 212
+              "line": 255
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 214
+              "line": 257
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 223
+              "line": 266
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 231
+              "line": 274
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 233
+              "line": 276
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 240
+              "line": 283
             },
             {
               "in": "_port_free",
               "kind": "except",
-              "line": 302
+              "line": 345
             },
             {
               "in": "_server_log_tail",
               "kind": "except",
-              "line": 327
+              "line": 370
             },
             {
               "in": "_server_log_tail",
               "kind": "except",
-              "line": 332
+              "line": 375
             }
           ],
-          "hash": "b48bf5fd62b5d5991cccdc16b80be5500a7e9629ca4968365d0afb94c2f09444",
+          "hash": "0c87a7b1f7f348f9903e132c3a0e36d429e351d4c48582c35fc04caf05c478d4",
           "importOrder": [
             "executor/recipes.py",
             "executor/rig.py",
@@ -572,90 +602,160 @@
             {
               "in": "_ledger_load",
               "kind": "except",
-              "line": 55
+              "line": 56
             },
             {
               "in": "_ledger_load",
               "kind": "except",
-              "line": 62
+              "line": 63
             },
             {
               "in": "_ledger_load",
               "kind": "raise",
-              "line": 64
+              "line": 65
             },
             {
               "in": "_sample_vram_gb",
               "kind": "except",
-              "line": 166
+              "line": 167
+            },
+            {
+              "in": "_ensure_instance_path",
+              "kind": "raise",
+              "line": 182
+            },
+            {
+              "in": "_ensure_instance_path",
+              "kind": "raise",
+              "line": 184
+            },
+            {
+              "in": "_ensure_instance_path",
+              "kind": "raise",
+              "line": 188
+            },
+            {
+              "in": "_ensure_instance_path",
+              "kind": "raise",
+              "line": 190
+            },
+            {
+              "in": "_ensure_instance_path",
+              "kind": "except",
+              "line": 201
+            },
+            {
+              "in": "_ensure_instance_path",
+              "kind": "raise",
+              "line": 202
+            },
+            {
+              "in": "_ensure_instance_path",
+              "kind": "raise",
+              "line": 204
+            },
+            {
+              "in": "_ensure_instance_path",
+              "kind": "raise",
+              "line": 206
+            },
+            {
+              "in": "_ensure_instance_path",
+              "kind": "except",
+              "line": 216
+            },
+            {
+              "in": "_ensure_instance_path",
+              "kind": "raise",
+              "line": 219
+            },
+            {
+              "in": "_ensure_instance_path",
+              "kind": "raise",
+              "line": 228
             },
             {
               "in": "_download",
               "kind": "except",
-              "line": 237
+              "line": 304
             },
             {
               "in": "_download",
               "kind": "raise",
-              "line": 241
+              "line": 308
             },
             {
               "in": "_download",
               "kind": "raise",
-              "line": 247
+              "line": 314
             },
             {
               "in": "_download",
               "kind": "except",
-              "line": 250
+              "line": 317
             },
             {
               "in": "_download",
               "kind": "except",
-              "line": 256
+              "line": 323
             },
             {
               "in": "_download",
               "kind": "raise",
-              "line": 258
+              "line": 325
             },
             {
               "in": "_alive",
               "kind": "except",
-              "line": 275
+              "line": 342
             },
             {
-              "in": "_exe_under",
+              "in": "_path_under",
               "kind": "except",
-              "line": 314
+              "line": 400
+            },
+            {
+              "in": "_probe_process_identity",
+              "kind": "except",
+              "line": 421
+            },
+            {
+              "in": "_probe_process_identity",
+              "kind": "except",
+              "line": 431
+            },
+            {
+              "in": "compensate",
+              "kind": "except",
+              "line": 535
             },
             {
               "in": "_run_log",
               "kind": "except",
-              "line": 393
+              "line": 563
             },
             {
               "in": "run",
               "kind": "raise",
-              "line": 416
+              "line": 586
             },
             {
               "in": "run",
               "kind": "raise",
-              "line": 420
+              "line": 590
             },
             {
               "in": "run",
               "kind": "except",
-              "line": 465
+              "line": 640
             },
             {
               "in": "run",
               "kind": "raise",
-              "line": 469
+              "line": 644
             }
           ],
-          "hash": "1fc5d5d51d13dc898fdf22919090038c51a5e09189207b92d367d0d82e0d3496",
+          "hash": "5cd2057dd7def6cb8cf8de5a660b159006d9865970ae74239a24273e3f85b6d3",
           "importOrder": [
             "executor/recipes.py",
             "executor/rig.py",
@@ -674,17 +774,39 @@
         },
         {
           "exports": [
+            "list_recipe_summaries",
             "list_recipes",
-            "load_recipe"
+            "load_recipe",
+            "validate_slug"
           ],
           "failurePaths": [
             {
+              "in": "validate_slug",
+              "kind": "raise",
+              "line": 33
+            },
+            {
+              "in": "validate_slug",
+              "kind": "raise",
+              "line": 35
+            },
+            {
+              "in": "validate_slug",
+              "kind": "raise",
+              "line": 37
+            },
+            {
+              "in": "validate_slug",
+              "kind": "raise",
+              "line": 42
+            },
+            {
               "in": "_conn",
               "kind": "raise",
-              "line": 53
+              "line": 90
             }
           ],
-          "hash": "e935cad78ba9d8b9fd2c27ce3dbb430c913eb93bee14620a31f3094ef34980d9",
+          "hash": "586801f6983a14e7e883bc31ad6e071c00ec3dc38740c8215fd4739e8dbbab41",
           "path": "executor/recipes.py"
         },
         {
@@ -723,30 +845,55 @@
             {
               "in": "_parse_smi_query",
               "kind": "except",
-              "line": 55
+              "line": 58
+            },
+            {
+              "in": "_parse_smi_xml",
+              "kind": "except",
+              "line": 110
             },
             {
               "in": "_nvidia_smi",
               "kind": "except",
-              "line": 90
+              "line": 146
+            },
+            {
+              "in": "_nvidia_smi",
+              "kind": "except",
+              "line": 148
+            },
+            {
+              "in": "_nvidia_smi",
+              "kind": "except",
+              "line": 157
+            },
+            {
+              "in": "_nvidia_smi",
+              "kind": "except",
+              "line": 165
             },
             {
               "in": "_cuda_toolkit",
               "kind": "except",
-              "line": 103
+              "line": 178
             },
             {
               "in": "_parse_wsl2_version",
               "kind": "except",
-              "line": 142
+              "line": 217
             },
             {
               "in": "_wsl2_version",
               "kind": "except",
-              "line": 160
+              "line": 235
+            },
+            {
+              "in": "_collect",
+              "kind": "except",
+              "line": 254
             }
           ],
-          "hash": "39a915ad6c68cd323bc46506963841f4e7f9cc3b1e7d379e1140129eef7cd451",
+          "hash": "9aa0101c428a5e83349545848e43b3dc29b09d5fe9160405e2ad8307a2ed1c55",
           "path": "executor/rig.py"
         }
       ],
@@ -762,11 +909,11 @@
           "where": [
             "caller"
           ],
-          "writes": 12
+          "writes": 13
         }
       ],
       "outsideReads": 4,
-      "outsideWrites": 12,
+      "outsideWrites": 13,
       "role": "code",
       "testRunners": [
         "pytest",
@@ -796,28 +943,25 @@
             {
               "in": "TestOneInput",
               "kind": "except",
-              "line": 83
+              "line": 51
             },
             {
               "in": "TestOneInput",
               "kind": "except",
-              "line": 94
+              "line": 88
+            },
+            {
+              "in": "TestOneInput",
+              "kind": "except",
+              "line": 99
             },
             {
               "in": "main",
               "kind": "raise",
-              "line": 100
+              "line": 105
             }
           ],
-          "hash": "9d4456d8480da3af30afa88109c305cf1426aa21ea4d38e2a0bef512f1225a94",
-          "importOrder": [
-            "executor/__init__.py",
-            "executor/providers.py",
-            "executor/provision.py",
-            "executor/resolve.py",
-            "executor/rig.py",
-            "executor/recipes.py"
-          ],
+          "hash": "cd6fa46a38e33071369bff0c5180416107ceebcc97194a4a922cf4c53a523013",
           "importsFiles": [
             "executor/__init__.py",
             "executor/providers.py",
@@ -862,7 +1006,7 @@
           "path": "npm/bin/engine-room.mjs"
         },
         {
-          "hash": "8fd4d36613e3964f1268c76fd6840934b3a847c3edf1c5d55e475e2369dcbe5b",
+          "hash": "c1c195b3f05bed9d07a6d2321198479eb678885dc0def314c57132138dc713d6",
           "path": "npm/package.json"
         }
       ],
@@ -889,7 +1033,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "a5b54d000cb70fc449673610563872a088aab8e6d4ab25f5fe7e20094191e6ca",
+          "hash": "e2b5c5e846e458231b0a33261552025cb12f4e63352817bac6aa358e982995d6",
           "path": "CHANGELOG.md"
         },
         {
@@ -945,19 +1089,19 @@
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "b297afcf0af36b8fc09985d555c23150576a9b2ad701e1bb85dc12a67555c3a6",
+          "hash": "ba9b20623a2ea300b76e6709eacf0eb2bc8d90a68472cfd3a205ca0deb477d1b",
           "path": "package-lock.json"
         },
         {
-          "hash": "8525e5198a47a59d10f097f880e8286e9a4c16f674ee9410d42c9f6d34a3d73b",
+          "hash": "0ceec7e804f40f5034f0d7af2cfcd6faa713a9f2b9a4cc581ad1c6bf2c0b843c",
           "path": "package.json"
         },
         {
-          "hash": "827d46a861bc577ca7314bdc492258d258a02ffaf756dfa1f383b86a147f9e76",
+          "hash": "eb0eda2ad832d2da39954d8481ddd1e23a90ca3a9df96bb336f806061d9f322c",
           "path": "pyproject.toml"
         },
         {
-          "hash": "4b72efaa9cb7a21f00a67279dbdda0fc6466009f63f6ceb25a8273197f7a4d3e",
+          "hash": "1508825519777930b4782b5cdb9776cf65a1a155b56cd07cc1aadcf3448991d6",
           "path": "uv.lock"
         },
         {
@@ -1020,7 +1164,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "834fabd2439122e9c1b66768b49241347e1445a5393b6ec59ea3ab73b10b159e",
+          "hash": "240cd33f0dd83566cc25f8860ec022da57dc2f28ba145847f2cb6a66f7d40d63",
           "importNames": [
             {
               "form": "import",
@@ -1076,11 +1220,11 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "c7c4430187f65ae5492eb9b95e4662ad80a1ec0e0a07c487461e14e709a3d466",
+          "hash": "295b7f6c7f2145177af4ad2d8299e1bb8ebeec0aa43c58ec75b8d249715e2eb1",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "ede5fe47605b55555e8d3ed7b2eb904e0c9b03a975348882ae0a870ef5b98bb7",
+          "hash": "220a655b00e4a652956b47a1e3157a073748c269bad9f6a56000b9da69410199",
           "path": "site/package.json"
         },
         {
@@ -1145,11 +1289,11 @@
           "path": "site/src/content/docs/handbook/security.md"
         },
         {
-          "hash": "c24ef0566c436ea6c594e68e7147c101648eb560041ac4fc9d6351886a96997a",
+          "hash": "fc01219686adb660765649e9b11cde8123784e63ef0cf60f778d36bba0f0386c",
           "path": "site/src/content/docs/handbook/usage.md"
         },
         {
-          "hash": "391533713539035d3c92282579d43de0f137067867fdb502d7eaea3c74601d2a",
+          "hash": "cc6edefaf6d88c56d3749014b3fda5c7453b8e81b3049db92a2ab5732988d48c",
           "importNames": [
             {
               "form": "import",
@@ -1283,7 +1427,7 @@
           "path": "site/src/styles/global.css"
         },
         {
-          "hash": "b17173f07c0db8b532533b5de48035355a12d9582f0918d75b12214b07d53a17",
+          "hash": "91d1c40e36a52bca68e70c56a1cb516b1eb0c8b79077302e2d76864f77fab5cb",
           "path": "site/src/styles/starlight-custom.css"
         },
         {
@@ -1327,16 +1471,37 @@
           "path": "tests/_fixtures.py"
         },
         {
-          "hash": "0b39415c50939c7962504a9f7915192882ce0f93e75710c5a63827af3ec9ec2d",
+          "entry": "read",
+          "entryRule": 1,
+          "hash": "580579ea3fe2903df36730d58541131fa1c5e78b71816bd2e9f9f185f5a74d21",
+          "names": [
+            "app/data.js",
+            "app/engine.js",
+            "app/ui.js",
+            "site/astro.config.mjs"
+          ],
+          "path": "tests/test_a11y_static.mjs",
+          "scriptTest": true,
+          "selfRun": {
+            "in": "tests",
+            "run": "node test_a11y_static.mjs"
+          },
+          "sequences": [],
+          "testFramework": "node --test"
+        },
+        {
+          "hash": "4b92b58e325aebe43217f9f1c0fe5badb0dd6b965bd8d98f4201cde0731046c5",
           "importOrder": [
             "tests/_fixtures.py",
             "executor/__init__.py",
             "executor/rig.py",
             "executor/resolve.py",
-            "executor/recipes.py"
+            "executor/recipes.py",
+            "executor/cli.py"
           ],
           "importsFiles": [
             "executor/__init__.py",
+            "executor/cli.py",
             "executor/recipes.py",
             "executor/resolve.py",
             "executor/rig.py",
@@ -1347,7 +1512,7 @@
           "testFramework": "unittest"
         },
         {
-          "hash": "0830a997ef392273d0d3812630fa20cc2b9f0f99571c02be9fa2d34c106ea340",
+          "hash": "9b4f44c4f4f0ac4a5ab3978292b67be15bc4c401035d24676736d5da7b44d6e3",
           "importOrder": [
             "fuzz/fuzz_engine_room.py",
             "executor/__init__.py",
@@ -1369,7 +1534,7 @@
           "testFramework": "unittest"
         },
         {
-          "hash": "f2173f80b713cf7b6694451a7b7e74724cc0e730d8c26457e11f8fc865d2b17a",
+          "hash": "300a8b357a8b0bd87eb79f74031baf5c75a2f09861e1b146cc2cf176e9745bd8",
           "importOrder": [
             "tests/_fixtures.py",
             "executor/__init__.py",
@@ -1397,7 +1562,7 @@
         {
           "entry": "loadControlPanel",
           "entryRule": 1,
-          "hash": "9c9e4fa9dbf4051a9e7adc54357ba909c2633be047a893899340db9a71459944",
+          "hash": "6fe78b6d5c198874bd319fd2fc3312288f58edfab9aa9c8293d93e529464c37d",
           "importNames": [
             {
               "form": "import",
@@ -1468,6 +1633,14 @@
             "npm"
           ],
           "step": "Install and run JS fast-check fuzz suite"
+        },
+        {
+          "dir": "",
+          "job": "test",
+          "programs": [
+            "node"
+          ],
+          "step": "Run static WCAG accessibility lint"
         },
         {
           "dir": "site",
@@ -1613,7 +1786,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 6
+          "files": 7
         }
       ],
       "readers": [],
@@ -1650,6 +1823,11 @@
         },
         {
           "job": "test",
+          "path": "tests/test_a11y_static.mjs",
+          "runKind": "executes"
+        },
+        {
+          "job": "test",
           "path": "tests/test_ui_fuzz.js",
           "runKind": "executes"
         },
@@ -1659,7 +1837,7 @@
           "runKind": "executes"
         }
       ],
-      "runsCount": 6,
+      "runsCount": 7,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -1683,13 +1861,19 @@
           ]
         },
         {
+          "files": 1,
+          "job": "test",
+          "runner": "node --test",
+          "step": "Run static WCAG accessibility lint"
+        },
+        {
           "files": 3,
           "job": "test",
           "runner": "pytest",
           "step": "Run pytest with warnings as errors"
         },
         {
-          "files": 6,
+          "files": 7,
           "job": "test",
           "runner": "unittest",
           "step": "Run the stdlib test suite and verify.py"
@@ -1876,16 +2060,7 @@
       "commands": [
         {
           "dir": "",
-          "job": "release",
-          "programs": [
-            "node",
-            "npm"
-          ],
-          "step": "Verify npm >=11.5 for OIDC trusted-publishing auth"
-        },
-        {
-          "dir": "",
-          "job": "release",
+          "job": "build",
           "programs": [
             "echo",
             "node",
@@ -1895,7 +2070,7 @@
         },
         {
           "dir": "",
-          "job": "release",
+          "job": "build",
           "programs": [
             "cd",
             "ls",
@@ -1908,8 +2083,17 @@
           "step": "Smoke-check npm wrapper & build release artifacts"
         },
         {
+          "dir": "",
+          "job": "publish-npm",
+          "programs": [
+            "node",
+            "npm"
+          ],
+          "step": "Verify npm >=11.5 for OIDC trusted-publishing auth"
+        },
+        {
           "dir": "npm",
-          "job": "release",
+          "job": "publish-npm",
           "programs": [
             "npm"
           ],
@@ -1945,6 +2129,8 @@
       "gated": [
         {
           "jobs": [
+            "build",
+            "publish-npm",
             "release"
           ],
           "pushes": false,
@@ -1952,6 +2138,7 @@
             "publishesTo:npm",
             "packages:{\"dir\":\"npm\",\"name\":\"@mcptoolshop/engine-room\",\"registry\":\"npm\"}",
             "assets:file:dist/*",
+            "assets:files",
             "releases"
           ],
           "stages": [],
@@ -1964,7 +2151,7 @@
       "jobs": [
         {
           "basis": "declared",
-          "name": "release",
+          "name": "build",
           "runsOn": [
             {
               "labels": [
@@ -1990,16 +2177,61 @@
               "version": "24"
             }
           ]
+        },
+        {
+          "basis": "declared",
+          "name": "publish-npm",
+          "runsOn": [
+            {
+              "labels": [
+                "ubuntu-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "libc": "glibc",
+                "os": "linux"
+              }
+            }
+          ],
+          "setup": [
+            {
+              "ranges": [
+                {
+                  "from": "24",
+                  "range": ">=24.0.0 <25.0.0-0"
+                }
+              ],
+              "step": "Setup Node",
+              "uses": "actions/setup-node",
+              "version": "24"
+            }
+          ]
+        },
+        {
+          "basis": "declared",
+          "name": "release",
+          "runsOn": [
+            {
+              "labels": [
+                "ubuntu-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "libc": "glibc",
+                "os": "linux"
+              }
+            }
+          ]
         }
       ],
       "landings": [],
       "mentions": [
         {
-          "job": "release",
+          "job": "build",
           "path": "npm/package.json"
         },
         {
-          "job": "release",
+          "job": "build",
           "path": "pyproject.toml"
         }
       ],
@@ -2021,7 +2253,7 @@
       "readers": [],
       "runs": [
         {
-          "job": "release",
+          "job": "build",
           "path": "npm/bin/engine-room.mjs",
           "runKind": "checks"
         }
@@ -2052,10 +2284,15 @@
           "event": "workflow_dispatch"
         }
       ],
+      "untrackedLandings": [
+        "npm/npm/dist"
+      ],
       "uses": [
         "actions/attest-build-provenance",
         "actions/checkout",
+        "actions/download-artifact",
         "actions/setup-node",
+        "actions/upload-artifact",
         "astral-sh/setup-uv",
         "sigstore/cosign-installer"
       ],
@@ -2246,8 +2483,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "8d0a39a84a72ef9942a7aa129a143fa1f7f7feef",
-    "tracked": 82
+    "commit": "a339591d95b6d7e246c58590adbff8fb5f0e5500",
+    "tracked": 83
   },
   "landings": [
     {
@@ -2313,6 +2550,18 @@
       "writers": []
     },
     {
+      "readers": [
+        {
+          "by": "tests/test_ui_fuzz.js",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "app/index.html",
+      "writers": []
+    },
+    {
       "readers": [],
       "target": "app/screenshots/*-catalog-dark.png",
       "writers": [
@@ -2351,6 +2600,17 @@
       "writers": []
     },
     {
+      "readers": [],
+      "target": "npm/npm/dist",
+      "tracked": false,
+      "writers": [
+        {
+          "by": ".github/workflows/release.yml",
+          "confidence": "config"
+        }
+      ]
+    },
+    {
       "readers": [
         {
           "by": ".github/workflows/release.yml",
@@ -2358,6 +2618,18 @@
         }
       ],
       "target": "npm/package.json",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_a11y_static.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "package.json",
       "writers": []
     },
     {
@@ -2372,6 +2644,24 @@
         }
       ],
       "target": "pyproject.toml",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_a11y_static.mjs",
+          "call": "existsSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "tests/test_a11y_static.mjs",
+          "call": "readdirSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site",
       "writers": []
     },
     {
@@ -2395,6 +2685,18 @@
       ],
       "target": "site/src/content/docs/handbook",
       "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_a11y_static.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "tests/test_a11y_static.mjs",
+      "writers": []
     }
   ],
   "manifests": [
@@ -2403,7 +2705,7 @@
       "path": "npm/package.json",
       "role": "other",
       "roleFrom": "no workspace lists it and no install step Atlas reads runs in its directory",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "name": "engine-room-dev",
@@ -2411,7 +2713,7 @@
       "private": true,
       "role": "root",
       "roleFrom": "the root manifest",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "name": "site",
@@ -2450,8 +2752,8 @@
       "manifest": "site/package.json",
       "name": "@mcptoolshop/site-theme",
       "purl": "pkg:npm/%40mcptoolshop/site-theme",
-      "range": "^2.2.0",
-      "version": "2.2.0",
+      "range": "^2.4.1",
+      "version": "2.4.1",
       "versionFrom": "site/package-lock.json"
     },
     {
@@ -2496,11 +2798,11 @@
       "name": "@mcptoolshop/engine-room",
       "purl": "pkg:npm/%40mcptoolshop/engine-room",
       "repository": "https://github.com/mcp-tool-shop-org/engine-room",
-      "version": "1.0.2"
+      "version": "1.0.3"
     }
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 6,
+  "testFiles": 7,
   "unassigned": []
 }
