@@ -78,6 +78,34 @@ class TestSecurityAndResourceFixes(unittest.TestCase):
                 providers._safe_extract_zip(bad_link, dest)
             self.assertIn("symlink", str(cm3.exception).lower())
 
+            for idx, bad_name in enumerate(("evil\nfile.txt", "evil\rfile.txt")):
+                bad_ctrl = os.path.join(td, f"ctrl-{idx}.zip")
+                with zipfile.ZipFile(bad_ctrl, "w") as z:
+                    z.writestr(bad_name, b"pwned")
+                with self.assertRaises(RuntimeError) as cm4:
+                    providers._safe_extract_zip(bad_ctrl, dest)
+                self.assertIn("control character", str(cm4.exception).lower())
+
+            # CPython's ZipInfo.__init__ truncates NUL bytes on read, so exercise the NUL guard
+            # directly via an archive entry whose filename carries an embedded NUL byte.
+            bad_nul = os.path.join(td, "ctrl-nul.zip")
+            with zipfile.ZipFile(bad_nul, "w") as z:
+                z.writestr("placeholder.txt", b"pwned")
+            orig_infolist = zipfile.ZipFile.infolist
+
+            def fake_infolist(zf_self):
+                infos = orig_infolist(zf_self)
+                infos[0].filename = "evil\x00file.txt"
+                return infos
+
+            zipfile.ZipFile.infolist = fake_infolist
+            try:
+                with self.assertRaises(RuntimeError) as cm5:
+                    providers._safe_extract_zip(bad_nul, dest)
+                self.assertIn("control character", str(cm5.exception).lower())
+            finally:
+                zipfile.ZipFile.infolist = orig_infolist
+
     def test_download_cache_hit_verifies_expected_sha(self):
         with tempfile.TemporaryDirectory(prefix="er-cache-") as td:
             saved_root, saved_ledger = provision.ER_ROOT, provision.LEDGER

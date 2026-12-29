@@ -6,18 +6,19 @@ ledger with newest-first, identity-verified compensators. The dry-run surfaces t
 
 Live-execute safety (first cut, native-win-compile / llama.cpp):
   * ledger row written BEFORE side effects -> a crashed run still has a rollback handle
-  * per-instance dirs under ER_HOME (never global PATH); a per-instance run.cmd shim
+  * per-instance dirs under ER_HOME (never global PATH); a per-instance launch.json + run.py launcher
   * vendored, content-addressed pins (sha256); imprecise artifact (a releases PAGE) -> clean ANDON
   * --from <dir> reuses an engine already on the rig (skip download) so launch/measure can run today
-  * stop is IDENTITY-VERIFIED (pid alive AND its exe lives under our instance dir) -> never kills
-    an unrelated llama.cpp / a recycled PID
+  * stop is IDENTITY-VERIFIED (pid alive AND exe under our instance dir AND start time matches) ->
+    never kills an unrelated llama.cpp / a recycled PID
   * measure gate: tok/s vs the model-keyed baseline lower-bound + the 32 GB VRAM ceiling
   * any step fails -> ANDON: stop, run compensators newest-first, never mark ready
 """
 from __future__ import annotations
-import hashlib, json, os, shutil, subprocess, time, urllib.request
+from datetime import datetime, timedelta, timezone
+import hashlib, json, os, re, shutil, subprocess, time, urllib.request
 from dataclasses import dataclass, field
-from .recipes import Recipe
+from .recipes import Recipe, validate_slug
 from .rig import Rig
 from .resolve import resolve, ResolveResult
 
@@ -167,10 +168,74 @@ def _sample_vram_gb() -> float | None:
         return None
     return None
 
+def _is_symlink_or_junction(path: str) -> bool:
+    stripped = path.rstrip("/\\") or path
+    if os.path.islink(stripped):
+        return True
+    is_junction = getattr(os.path, "isjunction", None)
+    return bool(is_junction(stripped)) if is_junction else False
+
+
+def _ensure_instance_path(path: str | None) -> str:
+    """Verify that `path` is a strict, non-symlink descendant of ER_ROOT/instances."""
+    if not isinstance(path, str) or not path.strip() or "\x00" in path:
+        raise RuntimeError(f"ANDON: invalid instance path: {path!r}")
+    if ".." in re.split(r"[/\\]", path):
+        raise RuntimeError(f"ANDON: path traversal segment in instance path: {path}")
+
+    instances_root = os.path.join(ER_ROOT, "instances")
+    if _is_symlink_or_junction(instances_root):
+        raise RuntimeError(f"ANDON: instances root is a symlink: {instances_root}")
+    if _is_symlink_or_junction(path):
+        raise RuntimeError(f"ANDON: refusing symlink instance path: {path}")
+
+    root_abs = os.path.abspath(instances_root)
+    root_real = os.path.realpath(instances_root)
+    target_abs = os.path.abspath(path)
+    target_real = os.path.realpath(path)
+
+    root_cmp = os.path.normcase(root_real)
+    target_cmp = os.path.normcase(target_real)
+    try:
+        common = os.path.commonpath([root_cmp, target_cmp])
+    except ValueError:
+        raise RuntimeError(f"ANDON: instance path escapes instances root: {path}")
+    if common != root_cmp:
+        raise RuntimeError(f"ANDON: instance path escapes instances root: {path}")
+    if target_cmp == root_cmp:
+        raise RuntimeError(f"ANDON: refusing to target instances root itself: {path}")
+
+    base_for_walk = None
+    target_abs_cmp = os.path.normcase(target_abs)
+    for candidate_base in (root_abs, root_real):
+        base_cmp = os.path.normcase(candidate_base)
+        try:
+            if os.path.commonpath([base_cmp, target_abs_cmp]) == base_cmp and target_abs_cmp != base_cmp:
+                base_for_walk = candidate_base
+                break
+        except ValueError:
+            continue
+    if base_for_walk is None:
+        raise RuntimeError(f"ANDON: instance path escapes instances root: {path}")
+
+    rel = os.path.relpath(target_abs, base_for_walk)
+    cur = base_for_walk
+    for part in rel.split(os.sep):
+        if not part or part == ".":
+            continue
+        cur = os.path.join(cur, part)
+        if _is_symlink_or_junction(cur):
+            raise RuntimeError(f"ANDON: symlink component in instance path: {cur}")
+
+    return target_real
+
+
 def plan(recipe: Recipe, rig: Rig, model: str | None = None, port: int = 8080, from_dir: str | None = None) -> Plan:
+    validate_slug(recipe.slug)
     pf = resolve(recipe, rig)
     iid = pf.instance_id
     inst = os.path.join(ER_ROOT, "instances", f"{recipe.slug[:40]}-{iid}")
+    _ensure_instance_path(inst)
     p = Plan(recipe=recipe.slug, backend=recipe.backend, instance_id=iid, inst_dir=inst, preflight=pf)
     if not pf.ok:
         p.blockers = [f"preflight HALT: {c.name} ({c.detail})" for c in pf.halts]; return p
@@ -190,7 +255,9 @@ def plan(recipe: Recipe, rig: Rig, model: str | None = None, port: int = 8080, f
                                 None, "cache entry retained (shared/content-addressed)"))
             if direct:
                 p.steps.append(Step("materialize", "extract into instance dir", f"unzip {vpath} -> {inst}/", True, f"rmtree {inst}", "instance tree removed"))
-    p.steps.append(Step("activate", "write per-instance launch shim (no global PATH)", f"write {inst}/run.cmd", True, f"del {inst}/run.cmd", "shim removed; global PATH never touched"))
+    p.steps.append(Step("activate", "write per-instance launch spec + static launcher (no global PATH)",
+                        f"write {inst}/launch.json + {inst}/run.py", True,
+                        f"del {inst}/launch.json {inst}/run.py", "launcher removed; global PATH never touched"))
     mdl = model or "<--model required for execute>"
     p.steps.append(Step("activate", f"launch llama-server :{port} (+identity cookie)",
                         f"llama-server.exe -m {mdl} -ngl 99 -fa --host 127.0.0.1 --port {port}", True,
@@ -290,21 +357,61 @@ def _alive(pid: int):
             return True
     return False  # rows parsed, pid not in any PID column -> verified gone
 
-def _exe_under(pid: int, root: str):
-    """Identity check: does the process at pid run an exe inside our instance dir?
+_ISO_TS_RE = re.compile(
+    r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})?$"
+)
 
-    Returns a TRI-STATE (PROVISION-A-001):
-      True  -> verified: the exe path lives under `root` (safe to kill — it's ours)
-      False -> verified: a path was read and it is NOT under `root` (recycled/unrelated pid)
-      None  -> INCONCLUSIVE: the probe couldn't run / returned nothing. Absence of evidence is
-               NOT evidence of safety — the caller must NOT kill and must NOT claim rollback.
 
-    Uses PowerShell Get-CimInstance Win32_Process (wmic was removed on Win11 build 26300, so
-    the old wmic probe raised -> bare except -> a silent, dishonest False on every call)."""
+def _normalize_start_time(value: str | None) -> str | None:
+    """Normalize a process creation timestamp to a canonical UTC string (Python 3.10+ safe)."""
+    if not isinstance(value, str):
+        return None
+    s = value.strip()
+    if not s:
+        return None
+    m = _ISO_TS_RE.match(s)
+    if not m:
+        return s
+    base, frac, tz_part = m.groups()
+    dt = datetime.strptime(base, "%Y-%m-%dT%H:%M:%S")
+    if frac:
+        micro = int(frac[:6].ljust(6, "0"))
+        dt = dt.replace(microsecond=micro)
+    if tz_part and tz_part != "Z":
+        sign = 1 if tz_part[0] == "+" else -1
+        hh, mm = int(tz_part[1:3]), int(tz_part[4:6])
+        offset = timezone(timedelta(minutes=sign * (hh * 60 + mm)))
+        dt = dt.replace(tzinfo=offset).astimezone(timezone.utc)
+    else:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _path_under(exe: str, root: str) -> bool:
+    """Canonical directory-boundary check: is `exe` strictly inside `root`?"""
+    if not isinstance(root, str) or not root.strip() or not os.path.isabs(root):
+        return False
+    if not isinstance(exe, str) or not exe.strip() or not os.path.isabs(exe):
+        return False
+    root_real = os.path.normcase(os.path.realpath(root))
+    exe_real = os.path.normcase(os.path.realpath(exe))
+    try:
+        common = os.path.commonpath([root_real, exe_real])
+    except ValueError:
+        return False
+    return common == root_real and exe_real != root_real
+
+
+def _probe_process_identity(pid: int) -> tuple[str | None, str | None] | None:
+    """Query Win32_Process for (ExecutablePath, normalized CreationDate) via PowerShell CIM."""
     pid = int(pid)
     ps = (
-        "$p = Get-CimInstance Win32_Process -Filter \"ProcessId=%d\" "
-        "-ErrorAction SilentlyContinue; if ($p) { $p.ExecutablePath }" % pid
+        f'$p = Get-CimInstance Win32_Process -Filter "ProcessId={pid}" '
+        "-ErrorAction SilentlyContinue; "
+        "if ($p) { "
+        "$c = if ($p.CreationDate) { $p.CreationDate.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ') } else { $null }; "
+        "[pscustomobject]@{ exe = $p.ExecutablePath; created = $c } | ConvertTo-Json -Compress "
+        "}"
     )
     try:
         out = subprocess.run(
@@ -312,13 +419,63 @@ def _exe_under(pid: int, root: str):
             capture_output=True, text=True, timeout=15,
         )
     except Exception:
-        return None  # probe tool absent / failed -> inconclusive, never a silent False
+        return None
     if out.returncode != 0:
         return None
-    exe = (out.stdout or "").strip()
+    raw = (out.stdout or "").strip()
+    if not raw:
+        return None
+    if raw.startswith("{"):
+        try:
+            data = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        exe = data.get("exe")
+        created = _normalize_start_time(data.get("created"))
+        return (exe.strip() if isinstance(exe, str) and exe.strip() else None), created
+    return raw, None
+
+
+def _process_start_time(pid: int) -> str | None:
+    """Best-effort CIM CreationDate at launch (None if unavailable or non-Windows)."""
+    info = _probe_process_identity(pid)
+    return info[1] if info is not None else None
+
+
+def _exe_under(pid: int, root: str, expected_started_at: str | None = None):
+    """Identity check: does the process at pid run an exe inside our instance dir (and match start time)?
+
+    Returns a TRI-STATE (PROVISION-A-001):
+      True  -> verified: the exe path lives strictly under `root` AND (if `expected_started_at`
+               was recorded) its CreationDate matches (safe to kill — it's ours)
+      False -> verified: invalid root, OR exe is NOT under `root`, OR CreationDate mismatches
+               (recycled/unrelated pid)
+      None  -> INCONCLUSIVE: the probe couldn't run / returned nothing / start time unreadable.
+               Absence of evidence is NOT evidence of safety — the caller must NOT kill and
+               must NOT claim rollback.
+
+    Uses PowerShell Get-CimInstance Win32_Process (wmic was removed on Win11 build 26300, so
+    the old wmic probe raised -> bare except -> a silent, dishonest False on every call)."""
+    if not isinstance(root, str) or not root.strip() or not os.path.isabs(root):
+        return False
+    info = _probe_process_identity(int(pid))
+    if info is None:
+        return None  # probe tool absent / failed -> inconclusive, never a silent False
+    exe, created = info
     if not exe:
         return None  # no path read -> can't verify identity -> inconclusive
-    return os.path.normcase(os.path.normpath(root)) in os.path.normcase(os.path.normpath(exe))
+    if not _path_under(exe, root):
+        return False
+    if expected_started_at is not None:
+        expected_norm = _normalize_start_time(expected_started_at)
+        if expected_norm is not None:
+            if created is None:
+                return None  # start time was recorded at launch, but probe couldn't read it now
+            if created != expected_norm:
+                return False  # PID was recycled
+    return True
 
 def compensate(iid: str):
     d = _ledger_load(); e = d.get(iid)
@@ -350,7 +507,11 @@ def compensate(iid: str):
                 stop_clean = False; fail_states.append(f"pid={pid} liveness INCONCLUSIVE — could not confirm gone")
                 print(f"  skip stop: pid={pid} liveness INCONCLUSIVE (tasklist unavailable) — NOT assuming gone; manual check needed")
                 continue
-            ident = _exe_under(pid, root)
+            expected_started = c.get("started_at")
+            if expected_started is not None:
+                ident = _exe_under(pid, root, expected_started)
+            else:
+                ident = _exe_under(pid, root)
             if ident is True:
                 r = subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
                 if getattr(r, "returncode", 0) == 0:
@@ -367,10 +528,19 @@ def compensate(iid: str):
                 stop_clean = False; fail_states.append(f"pid={pid} identity INCONCLUSIVE — not killed, manual check needed")
                 print(f"  skip stop: pid={pid} identity INCONCLUSIVE (probe unavailable) — NOT killed; manual check needed")
         elif kind == "rmtree":
+            target = c.get("path")
             if stop_clean:
-                shutil.rmtree(c["path"], ignore_errors=True); print(f"  removed {c['path']}")
+                try:
+                    safe_target = _ensure_instance_path(target)
+                except RuntimeError as ex:
+                    stop_clean = False
+                    fail_states.append(f"refused unsafe rmtree {target!r}: {ex}")
+                    print(f"  REFUSE rmtree {target!r}: {ex}")
+                else:
+                    shutil.rmtree(safe_target, ignore_errors=True)
+                    print(f"  removed {safe_target}")
             else:
-                print(f"  KEEP {c['path']} — stop not clean; not removing instance dir of a possibly-live orphan")
+                print(f"  KEEP {target} — stop not clean; not removing instance dir of a possibly-live orphan")
     if stop_clean:
         e["state"] = "rolled-back"
     else:
@@ -420,6 +590,7 @@ def run(recipe: Recipe, rig: Rig, execute: bool = False, model: str | None = Non
         raise SystemExit(f"provider '{recipe.backend}' not implemented for execute — "
                          f"native-win-compile is the first slice")
     iid, inst = p.instance_id, p.inst_dir
+    _ensure_instance_path(inst)
     entry = {"recipe": recipe.slug, "instance_id": iid, "inst_dir": inst, "state": "starting",
              "started_at": time.time(), "compensators": []}
     _ledger_put(iid, entry)                                   # ledger BEFORE side effects
@@ -438,6 +609,7 @@ def run(recipe: Recipe, rig: Rig, execute: bool = False, model: str | None = Non
         _ledger_put(iid, entry)
 
     try:
+        _ensure_instance_path(inst)
         os.makedirs(inst, exist_ok=True)
         entry["compensators"].append({"kind": "rmtree", "path": inst}); _ledger_put(iid, entry)
         _run_log(inst, f"[prepare] instance dir {inst}")
@@ -445,10 +617,13 @@ def run(recipe: Recipe, rig: Rig, execute: bool = False, model: str | None = Non
         # materialize (provider)
         engine_dir = provider.materialize(recipe, rig, inst, from_dir=from_dir, update=update)
 
-        # launch (provider) — record the stop compensator the moment we have a pid
+        # launch (provider) — record the stop compensator (+ start time) the moment we have a pid
         proc, server = provider.launch(recipe, rig, inst, engine_dir, model=model, port=port, update=update)
+        proc_started_at = _process_start_time(proc.pid)
         entry["pid"] = proc.pid; entry["port"] = port
-        entry["compensators"].append({"kind": "stop", "pid": proc.pid, "port": port}); _ledger_put(iid, entry)
+        entry["compensators"].append({
+            "kind": "stop", "pid": proc.pid, "port": port, "started_at": proc_started_at,
+        }); _ledger_put(iid, entry)
         _run_log(inst, f"[activate] pid={proc.pid} :{port} ({os.path.basename(server)})")
 
         # probe + measure (provider, EXTERNAL_VERIFIER gate)

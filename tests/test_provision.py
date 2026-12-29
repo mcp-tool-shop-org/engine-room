@@ -1258,5 +1258,323 @@ class TestCliHelpText(_Tmp):
         self.assertIn("instance id", buf.getvalue(), "teardown must document its instance arg")
 
 
+# ---------------------------------------------------------------- ENGINE-ROOM-01: launch.json + run.py
+class TestLaunchJsonAndStaticLauncher(_RunHarness):
+    """INVARIANT (ENGINE-ROOM-01): launch() writes launch.json + static run.py (NEVER run.cmd),
+    preserves Windows shell metacharacters verbatim in launch.json, and rejects control chars or
+    empty values in model/server paths before Popen."""
+
+    def test_launch_writes_launch_json_and_run_py_never_run_cmd(self):
+        engine_dir = os.path.join(self.td, "engine & %TEMP% ^dir (1)")
+        os.makedirs(engine_dir, exist_ok=True)
+        self._patch_server_present(engine_dir)
+        self._patch_port_free(free=True)
+        self._patch_popen(poll_returns=None)
+        inst = os.path.join(provision.ER_ROOT, "instances", "llama-main-meta")
+        os.makedirs(inst, exist_ok=True)
+
+        tricky_model = os.path.join(self.td, 'models %TEMP% & ^ | "quoted" name.gguf')
+        prov = providers.NativeWinCompile()
+        _proc, server = prov.launch(
+            self.rec("llama-main"), fake_rig(), inst, engine_dir,
+            model=tricky_model, port=8080, update=lambda **k: None,
+        )
+
+        self.assertFalse(os.path.exists(os.path.join(inst, "run.cmd")),
+                         "legacy run.cmd batch shim must NOT be created")
+        spec_path = os.path.join(inst, "launch.json")
+        run_py_path = os.path.join(inst, "run.py")
+        self.assertTrue(os.path.exists(spec_path), "launch.json must be created")
+        self.assertTrue(os.path.exists(run_py_path), "static run.py launcher must be created")
+
+        with open(spec_path, encoding="utf-8") as f:
+            spec = json.load(f)
+        self.assertEqual(spec["cwd"], engine_dir)
+        self.assertEqual(spec["cmd"][0], server)
+        self.assertEqual(spec["cmd"][spec["cmd"].index("-m") + 1], tricky_model)
+
+        with open(run_py_path, encoding="utf-8") as f:
+            launcher_src = f.read()
+        self.assertNotIn(tricky_model, launcher_src, "run.py must be static with no interpolated paths")
+        self.assertIn("shell=False", launcher_src)
+
+    def test_static_run_py_executes_launch_json_without_shell(self):
+        import subprocess
+        import sys
+        inst = os.path.join(provision.ER_ROOT, "instances", "llama-main-runpy")
+        os.makedirs(inst, exist_ok=True)
+        marker = "meta_%TEMP%&|^_ok"
+        out_file = os.path.join(inst, "out.txt")
+        with open(os.path.join(inst, "launch.json"), "w", encoding="utf-8") as f:
+            json.dump({
+                "cmd": [
+                    sys.executable, "-c",
+                    "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text(sys.argv[2], encoding='utf-8')",
+                    out_file, marker,
+                ],
+                "cwd": inst,
+            }, f)
+        with open(os.path.join(inst, "run.py"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(providers._RUN_PY_SOURCE)
+
+        res = subprocess.run([sys.executable, os.path.join(inst, "run.py")],
+                             capture_output=True, text=True, timeout=15)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        with open(out_file, encoding="utf-8") as f:
+            self.assertEqual(f.read(), marker)
+
+    def test_launch_rejects_empty_and_control_chars_in_model_before_popen(self):
+        self._patch_server_present(self.td)
+        self._patch_port_free(free=True)
+        created = self._patch_popen(poll_returns=None)
+        inst = os.path.join(provision.ER_ROOT, "instances", "llama-main-badmodel")
+        prov = providers.NativeWinCompile()
+        for bad_model in ("", "   ", "m\x00.gguf", "m\r.gguf", "m\n.gguf"):
+            with self.assertRaises(RuntimeError) as cm:
+                prov.launch(self.rec("llama-main"), fake_rig(), inst, self.td,
+                            model=bad_model, port=8080, update=lambda **k: None)
+            self.assertIn("ANDON", str(cm.exception))
+        self.assertNotIn("proc", created, "Popen must NOT be called for invalid model paths")
+
+    def test_launch_rejects_control_chars_in_server_path_before_popen(self):
+        import os as _os
+        orig_walk = _os.walk
+        self.addCleanup(setattr, _os, "walk", orig_walk)
+        _os.walk = lambda top, *a, **k: iter([(os.path.join(self.td, "bad\ndir"), [], ["llama-server.exe"])])
+        self._patch_port_free(free=True)
+        created = self._patch_popen(poll_returns=None)
+        inst = os.path.join(provision.ER_ROOT, "instances", "llama-main-badserver")
+        prov = providers.NativeWinCompile()
+        with self.assertRaises(RuntimeError) as cm:
+            prov.launch(self.rec("llama-main"), fake_rig(), inst, self.td,
+                        model="ok.gguf", port=8080, update=lambda **k: None)
+        self.assertIn("ANDON", str(cm.exception))
+        self.assertNotIn("proc", created)
+
+    def test_dry_run_plan_mentions_launch_json_and_run_py_not_run_cmd(self):
+        p = provision.plan(self.rec("llama-main"), fake_rig(), model="Qwen3-4B")
+        joined = "\n".join(f"{s.cmd} {s.compensator or ''}" for s in p.steps)
+        self.assertIn("launch.json", joined)
+        self.assertIn("run.py", joined)
+        self.assertNotIn("run.cmd", joined)
+
+
+# ---------------------------------------------------------------- ENGINE-ROOM-02: slug, containment, PID start time
+class TestSlugContainmentAndPidStartTime(_RunHarness):
+    """INVARIANT (ENGINE-ROOM-02): strict slug allowlist in recipes + plan, canonical instance
+    containment before mkdir/rmtree (rejecting escapes, root itself, symlinks), directory-boundary
+    _exe_under (rejecting sibling prefixes & empty/relative roots), and PID start-time verification."""
+
+    def test_slug_validation_rejects_traversal_and_windows_reserved_names(self):
+        bad_slugs = [
+            "",
+            "../escape",
+            "foo/bar",
+            "foo\\bar",
+            "C:drive",
+            "foo..bar",
+            "-leading-dash",
+            ".leading-dot",
+            "has space",
+            "a" * 65,
+            "CON", "con", "Prn", "aux", "NUL",
+            "COM1", "com9", "LPT1", "lpt9",
+            "CON.txt", "nul.recipe", "com3.v1",
+        ]
+        for bad in bad_slugs:
+            with self.assertRaises(RuntimeError, msg=f"validate_slug must reject {bad!r}"):
+                R.validate_slug(bad)
+            with self.assertRaises(RuntimeError, msg=f"load_recipe must reject {bad!r}"):
+                R.load_recipe(bad, self.db)
+            with self.assertRaises(RuntimeError, msg=f"RecipeSummary must reject {bad!r}"):
+                R.RecipeSummary(slug=bad, kind="launchable-server", backend="native-win-compile",
+                                verified=1, executable=1)
+
+        # Valid slugs including reserved-name prefixes that are NOT bare/dot-delimited reserved names
+        for good in ("llama-main", "a", "A" * 64, "console", "com10", "nul-safe_1.2"):
+            self.assertEqual(R.validate_slug(good), good)
+
+    def test_plan_rejects_mutated_invalid_slug(self):
+        rec = self.rec("llama-main")
+        rec.slug = "../escape"
+        with self.assertRaises(RuntimeError):
+            provision.plan(rec, fake_rig())
+
+    def test_ensure_instance_path_rejects_root_escape_and_symlinks(self):
+        instances_root = os.path.join(provision.ER_ROOT, "instances")
+        os.makedirs(instances_root, exist_ok=True)
+        outside = os.path.join(self.td, "outside")
+        os.makedirs(outside, exist_ok=True)
+
+        # instances root itself -> rejected
+        with self.assertRaises(RuntimeError):
+            provision._ensure_instance_path(instances_root)
+        # outside instances root -> rejected
+        with self.assertRaises(RuntimeError):
+            provision._ensure_instance_path(outside)
+        # traversal segment -> rejected
+        with self.assertRaises(RuntimeError):
+            provision._ensure_instance_path(os.path.join(instances_root, "..", "outside"))
+        # valid child -> accepted
+        valid_child = os.path.join(instances_root, "llama-main-1234")
+        self.assertEqual(
+            os.path.normcase(provision._ensure_instance_path(valid_child)),
+            os.path.normcase(os.path.realpath(valid_child)),
+        )
+        # symlink target (simulated via os.path.islink for deterministic non-admin Windows tests)
+        orig_islink = os.path.islink
+        self.addCleanup(setattr, os.path, "islink", orig_islink)
+        os.path.islink = lambda p: os.path.normcase(p) == os.path.normcase(valid_child)
+        with self.assertRaises(RuntimeError) as cm:
+            provision._ensure_instance_path(valid_child)
+        self.assertIn("symlink", str(cm.exception).lower())
+
+        # intermediate symlink component under instances root
+        nested_child = os.path.join(valid_child, "leaf")
+        with self.assertRaises(RuntimeError) as cm2:
+            provision._ensure_instance_path(nested_child)
+        self.assertIn("symlink", str(cm2.exception).lower())
+
+        # cross-drive commonpath ValueError -> rejected
+        os.path.islink = orig_islink
+        orig_commonpath = os.path.commonpath
+        self.addCleanup(setattr, os.path, "commonpath", orig_commonpath)
+        os.path.commonpath = lambda paths: (_ for _ in ()).throw(ValueError("Paths don't have the same drive"))
+        with self.assertRaises(RuntimeError) as cm3:
+            provision._ensure_instance_path(valid_child)
+        self.assertIn("escapes", str(cm3.exception).lower())
+
+    def test_run_enforces_containment_before_makedirs(self):
+        from executor.provision import Plan
+        r = self.rec("llama-main")
+        outside = os.path.join(self.td, "escape-target")
+        res = provision.resolve(r, fake_rig())
+        bad_plan = Plan(recipe=r.slug, backend=r.backend, instance_id="bad00001",
+                        inst_dir=outside, preflight=res)
+        bad_plan.steps = [provision.Step("prepare", "mkdir", f"mkdir {outside}", True)]
+        orig_plan = provision.plan
+        provision.plan = lambda *a, **k: bad_plan
+        self.addCleanup(setattr, provision, "plan", orig_plan)
+        with self.assertRaises(RuntimeError):
+            provision.run(r, fake_rig(), execute=True, model="m.gguf", port=8080)
+        self.assertFalse(os.path.exists(outside), "run() must reject unsafe inst_dir before makedirs")
+
+    def test_compensate_refuses_unsafe_rmtree_and_marks_stop_failed(self):
+        victim = os.path.join(self.td, "victim-outside")
+        os.makedirs(victim, exist_ok=True)
+        sentinel = os.path.join(victim, "keep.txt")
+        with open(sentinel, "w", encoding="utf-8") as f:
+            f.write("do not delete")
+
+        entry = {
+            "recipe": "llama-main", "instance_id": "tampered", "inst_dir": victim,
+            "state": "starting", "compensators": [{"kind": "rmtree", "path": victim}],
+        }
+        provision._ledger_put("tampered", entry)
+        provision.compensate("tampered")
+
+        self.assertTrue(os.path.exists(sentinel), "unsafe rmtree target must NOT be deleted")
+        e = provision._ledger_load()["tampered"]
+        self.assertEqual(e["state"], "stop-failed")
+        self.assertNotEqual(e["state"], "rolled-back")
+        self.assertIn("refused unsafe rmtree", e.get("rollback_error", ""))
+
+    def test_exe_under_rejects_sibling_prefix_and_empty_or_relative_root(self):
+        import subprocess
+        inst_1 = os.path.join(provision.ER_ROOT, "instances", "inst-1")
+        inst_10 = os.path.join(provision.ER_ROOT, "instances", "inst-10")
+        os.makedirs(inst_1, exist_ok=True)
+        os.makedirs(inst_10, exist_ok=True)
+        sibling_exe = os.path.join(inst_10, "llama-server.exe")
+        own_exe = os.path.join(inst_1, "llama-server.exe")
+
+        orig_run = subprocess.run
+        self.addCleanup(setattr, subprocess, "run", orig_run)
+
+        def fake_run(payload):
+            def _runner(cmd, *a, **k):
+                class _R:
+                    returncode = 0
+                    stdout = payload
+                return _R()
+            return _runner
+
+        # Sibling prefix: inst-1 vs inst-10/llama-server.exe -> MUST be False
+        subprocess.run = fake_run(json.dumps({"exe": sibling_exe, "created": "2026-12-29T20:00:00.000Z"}))
+        self.assertIs(provision._exe_under(4242, inst_1), False,
+                      "sibling prefix inst-10 must NOT match inst-1")
+
+        # Empty and relative roots -> MUST be False
+        subprocess.run = fake_run(json.dumps({"exe": own_exe, "created": "2026-12-29T20:00:00.000Z"}))
+        self.assertIs(provision._exe_under(4242, ""), False)
+        self.assertIs(provision._exe_under(4242, "relative/inst-1"), False)
+
+        # Own exe under inst-1 with no expected start time (legacy ledger) -> True
+        self.assertIs(provision._exe_under(4242, inst_1), True)
+
+        # Matching start time -> True
+        self.assertIs(provision._exe_under(4242, inst_1, "2026-12-29T20:00:00.000Z"), True)
+
+        # Mismatched start time (recycled PID) -> False
+        self.assertIs(provision._exe_under(4242, inst_1, "2026-12-29T19:00:00.000Z"), False)
+
+        # Expected start time set, but current probe lacks created -> None (inconclusive)
+        subprocess.run = fake_run(json.dumps({"exe": own_exe, "created": None}))
+        self.assertIsNone(provision._exe_under(4242, inst_1, "2026-12-29T20:00:00.000Z"))
+
+    def test_run_records_started_at_and_compensate_verifies_it(self):
+        import subprocess
+        from_dir = os.path.join(self.td, "engine-st")
+        os.makedirs(from_dir, exist_ok=True)
+        self._patch_no_vram()
+        self._patch_port_free(free=True)
+        self._patch_server_present(from_dir)
+        self._patch_popen(poll_returns=None)
+        self._patch_urlopen(health_ok=True, completion={"tokens_predicted": 256})
+        self.addCleanup(setattr, provision, "_process_start_time", provision._process_start_time)
+        provision._process_start_time = lambda pid: "2026-12-29T20:15:00.000000Z"
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            provision.run(self.rec("llama-main"), fake_rig(), execute=True, model="Qwen3-4B",
+                          port=8080, from_dir=from_dir)
+
+        d = provision._ledger_load()
+        iid = next(iter(d))
+        stop_comps = [c for c in d[iid]["compensators"] if c["kind"] == "stop"]
+        self.assertEqual(len(stop_comps), 1)
+        self.assertEqual(stop_comps[0]["started_at"], "2026-12-29T20:15:00.000000Z")
+
+        # Now simulate PID recycling on teardown: exe is inside inst_dir, but CreationDate changed
+        inst = d[iid]["inst_dir"]
+        self.addCleanup(setattr, provision, "_alive", provision._alive)
+        provision._alive = lambda pid: True
+        orig_run = subprocess.run
+        self.addCleanup(setattr, subprocess, "run", orig_run)
+        killed = []
+
+        def fake_run(cmd, *a, **k):
+            if cmd and cmd[0] == "powershell":
+                class _R:
+                    returncode = 0
+                    stdout = json.dumps({
+                        "exe": os.path.join(inst, "llama-server.exe"),
+                        "created": "2026-12-29T21:00:00.000Z",  # different start time
+                    })
+                return _R()
+            if cmd and cmd[0] == "taskkill":
+                killed.append(cmd)
+                class _R2:
+                    returncode = 0
+                return _R2()
+            return orig_run(cmd, *a, **k)
+
+        subprocess.run = fake_run
+        provision.compensate(iid)
+        self.assertEqual(killed, [], "recycled PID with mismatched CreationDate must NOT be killed")
+        e2 = provision._ledger_load()[iid]
+        self.assertEqual(e2["state"], "stop-failed")
+
+
 if __name__ == "__main__":
     unittest.main()

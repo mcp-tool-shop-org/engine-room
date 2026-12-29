@@ -7,8 +7,11 @@ BAND for the baseline join, not the literal driver, so a routine driver bump tri
 rather than invalidating every baseline.
 """
 from __future__ import annotations
-import os, re, shutil, subprocess
+import concurrent.futures, os, re, shutil, subprocess
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+
+_PROBE_TIMEOUT = 15.0
 
 
 @dataclass
@@ -70,11 +73,80 @@ def _parse_cuda_runtime(header: str | None) -> str | None:
     return m.group(1) if m else None
 
 
+def _xml_text(el: ET.Element | None) -> str | None:
+    if el is None or el.text is None:
+        return None
+    text = el.text.strip()
+    return text or None
+
+
+def _parse_vram_text(text: str | None) -> float | None:
+    """Parse an nvidia-smi memory value such as '32607 MiB', '32 GiB', or 'N/A' into GB."""
+    if not text:
+        return None
+    cleaned = text.strip()
+    if "n/a" in cleaned.lower():
+        return None
+    m = re.match(r"^([\d.]+)\s*(MiB|GiB|MB|GB)?$", cleaned, re.IGNORECASE)
+    if not m:
+        return None
+    val = float(m.group(1))
+    unit = (m.group(2) or "MiB").lower()
+    if unit in ("gib", "gb"):
+        return round(val, 1)
+    return round(val / 1024, 1)
+
+
+def _parse_smi_xml(xml_text: str | None) -> dict | None:
+    """Parse `nvidia-smi -q -x` XML into gpu/vram_gb/driver/cuda_runtime.
+
+    Returns None on empty/malformed/unrecognized XML so the caller can fall back to the
+    classic CSV + header probes. Degrades per-field when memory total is 'N/A'.
+    """
+    if not xml_text or not xml_text.strip():
+        return None
+    try:
+        root = ET.fromstring(xml_text)
+    except (ET.ParseError, ValueError):
+        return None
+    if root.tag != "nvidia_smi_log":
+        return None
+
+    driver = _xml_text(root.find("driver_version"))
+    cuda_runtime = _xml_text(root.find("cuda_version"))
+    gpu_el = root.find("gpu")
+    product_name = _xml_text(gpu_el.find("product_name")) if gpu_el is not None else None
+    fb_total = _xml_text(gpu_el.find("fb_memory_usage/total")) if gpu_el is not None else None
+
+    if not any((product_name, driver, cuda_runtime)):
+        return None
+
+    out: dict = {}
+    if product_name and product_name.lower() not in ("n/a", "[n/a]"):
+        out["gpu"] = product_name
+    out["vram_gb"] = _parse_vram_text(fb_total)
+    if driver and driver.lower() not in ("n/a", "[n/a]"):
+        out["driver"] = driver
+    if cuda_runtime and cuda_runtime.lower() not in ("n/a", "[n/a]"):
+        out["cuda_runtime"] = cuda_runtime
+    return out
+
+
 def _nvidia_smi() -> dict:
-    out = {}
+    out: dict = {}
     exe = shutil.which("nvidia-smi")
     if not exe:
         return out
+    try:
+        x = subprocess.run([exe, "-q", "-x"], capture_output=True, text=True, timeout=15)
+        if x.returncode == 0:
+            parsed_xml = _parse_smi_xml(x.stdout)
+            if parsed_xml is not None:
+                return parsed_xml
+    except (subprocess.TimeoutExpired, OSError):
+        return out
+    except Exception:
+        pass
     try:
         q = subprocess.run([exe, "--query-gpu=name,memory.total,driver_version",
                             "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=15)
@@ -82,6 +154,9 @@ def _nvidia_smi() -> dict:
             parsed = _parse_smi_query(q.stdout)
             if parsed:
                 out.update(parsed)
+    except Exception:
+        pass
+    try:
         # CUDA runtime (UMD) from `nvidia-smi` header
         h = subprocess.run([exe], capture_output=True, text=True, timeout=15)
         cr = _parse_cuda_runtime(h.stdout)
@@ -162,7 +237,29 @@ def _wsl2_version() -> str | None:
 
 
 def detect() -> Rig:
-    smi = _nvidia_smi()
+    """Detect the live rig fingerprint using concurrent, fault-isolated read-only probes."""
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=3)
+    try:
+        f_smi = pool.submit(_nvidia_smi)
+        f_nvcc = pool.submit(_cuda_toolkit)
+        f_wsl = pool.submit(_wsl2_version)
+        concurrent.futures.wait((f_smi, f_nvcc, f_wsl), timeout=_PROBE_TIMEOUT)
+
+        def _collect(fut: concurrent.futures.Future, default):
+            if not fut.done():
+                fut.cancel()
+                return default
+            try:
+                return fut.result()
+            except Exception:
+                return default
+
+        smi = _collect(f_smi, {})
+        cuda_toolkit = _collect(f_nvcc, None)
+        wsl2_version = _collect(f_wsl, None)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
     gpu = smi.get("gpu", "unknown GPU")
     return Rig(
         gpu=gpu,
@@ -170,7 +267,7 @@ def detect() -> Rig:
         sm=_sm_for(gpu),
         driver=smi.get("driver"),
         cuda_runtime=smi.get("cuda_runtime"),
-        cuda_toolkit=_cuda_toolkit(),
+        cuda_toolkit=cuda_toolkit,
         os_surface="windows" if os.name == "nt" else "linux",
-        wsl2_version=_wsl2_version(),
+        wsl2_version=wsl2_version,
     )

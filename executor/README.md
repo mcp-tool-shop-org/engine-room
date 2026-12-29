@@ -52,7 +52,7 @@ it exercises the whole contract on the lowest-risk engine. It already does:
   side effect and its compensator; `--execute --model <gguf>` runs it for real (`--from <dir>`
   reuses an engine already on the rig, skipping the download).
 - **The ledger + compensators** — a persisted "what I provisioned," written *before* any side
-  effect, with newest-first, identity-verified undo (per-instance dirs + a `run.cmd` shim,
+  effect, with newest-first, identity-verified undo (per-instance dirs + a `launch.json` / `run.py` launcher,
   never global PATH; teardown only stops a server whose exe lives under our instance dir).
 - **The measure gate** — a 256-token probe against the recipe's model-keyed baseline
   (bound-direction aware: lower-bound for `tok/s`, upper-bound for `s/img`) + the VRAM ceiling;
