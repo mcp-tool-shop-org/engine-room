@@ -30,7 +30,7 @@ def cmd_rig(args):
 
 
 def cmd_list(args):
-    recs = R.list_recipes(args.db, executable_only=not args.all)
+    recs = R.list_recipe_summaries(args.db, executable_only=not args.all)
     print(f"{'KIND':18s} {'BACKEND':20s} {'V':2s} SLUG")
     for r in recs:
         print(f"{r.kind:18s} {(r.backend or '(inherits)'):20s} {('Y' if r.verified else '-'):2s} {r.slug}")

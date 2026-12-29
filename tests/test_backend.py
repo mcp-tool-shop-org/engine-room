@@ -392,5 +392,295 @@ class TestSmTableBlackwellSkus(unittest.TestCase):
         self.assertIsNone(rigmod._sm_for(None))
 
 
+class TestRecipesBulkQueries(unittest.TestCase):
+    """ENGINE-ROOM-09: zero N+1 SQLite in list_recipe_summaries and list_recipes."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory(prefix="er-recipes-")
+        self.addCleanup(self.td.cleanup)
+        self.db = build_min_db(os.path.join(self.td.name, "min.db"))
+        # Add a non-executable recipe + a technique row to verify executable_only and all 5 child tables.
+        import sqlite3
+        con = sqlite3.connect(self.db)
+        try:
+            con.execute(
+                """INSERT INTO recipes(id,slug,name,category_id,recipe_kind,backend_kind,
+                   measured_axis,summary,body,verified,executable)
+                   VALUES (9,'draft-mod','draft modifier',1,'modifier',NULL,NULL,
+                   'unshipped draft','big body text',0,0)"""
+            )
+            con.execute(
+                """INSERT INTO recipe_techniques(recipe_id,kb,technique_slug,technique_name,technique_cat)
+                   VALUES (1,'training-knowledge','flash-attn','Flash Attention','kernel')"""
+            )
+            con.commit()
+        finally:
+            con.close()
+
+    def _trace_db(self):
+        from executor import recipes as R
+        orig_conn = R._conn
+        stats = {"connections": 0, "queries": []}
+
+        def traced_conn(db):
+            stats["connections"] += 1
+            con = orig_conn(db)
+            con.set_trace_callback(stats["queries"].append)
+            return con
+
+        R._conn = traced_conn
+        self.addCleanup(setattr, R, "_conn", orig_conn)
+        return stats
+
+    def test_list_recipe_summaries_single_connection_and_query(self):
+        from executor import recipes as R
+        stats = self._trace_db()
+        summaries = R.list_recipe_summaries(self.db, executable_only=True)
+        self.assertEqual(stats["connections"], 1)
+        self.assertEqual(len(stats["queries"]), 1)
+        self.assertNotIn("categories", stats["queries"][0].lower())
+        self.assertNotIn("body", stats["queries"][0].lower())
+        self.assertTrue(all(isinstance(s, R.RecipeSummary) for s in summaries))
+        self.assertEqual(len(summaries), 8)
+        self.assertEqual(
+            [(s.kind, s.slug) for s in summaries],
+            sorted((s.kind, s.slug) for s in summaries),
+        )
+        self.assertNotIn("draft-mod", [s.slug for s in summaries])
+
+        all_summaries = R.list_recipe_summaries(self.db, executable_only=False)
+        self.assertEqual(len(all_summaries), 9)
+        self.assertIn("draft-mod", [s.slug for s in all_summaries])
+
+    def test_cli_list_uses_summaries_single_query_and_preserves_format(self):
+        import contextlib
+        import io
+        from executor import cli
+        stats = self._trace_db()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cli.main(["--db", self.db, "list"])
+        out = buf.getvalue()
+        self.assertEqual(stats["connections"], 1)
+        self.assertEqual(len(stats["queries"]), 1)
+        self.assertIn("KIND", out)
+        self.assertIn("llama-main", out)
+        self.assertIn("8 executable recipes", out)
+
+        stats2 = self._trace_db()
+        buf2 = io.StringIO()
+        with contextlib.redirect_stdout(buf2):
+            cli.main(["--db", self.db, "list", "--all"])
+        out2 = buf2.getvalue()
+        self.assertEqual(stats2["connections"], 1)
+        self.assertEqual(len(stats2["queries"]), 1)
+        self.assertIn("draft-mod", out2)
+        self.assertIn("(inherits)", out2)
+        self.assertIn("9 total recipes", out2)
+
+    def test_list_recipes_bulk_queries_and_field_parity(self):
+        from executor import recipes as R
+        stats = self._trace_db()
+        bulk = R.list_recipes(self.db, executable_only=True)
+        self.assertEqual(stats["connections"], 1)
+        self.assertLessEqual(len(stats["queries"]), 6)
+        self.assertEqual(len(bulk), 8)
+        self.assertEqual(
+            [(r.kind, r.slug) for r in bulk],
+            sorted((r.kind, r.slug) for r in bulk),
+        )
+        for rec in bulk:
+            single = R.load_recipe(rec.slug, self.db)
+            self.assertEqual(rec, single, f"bulk recipe {rec.slug} must match load_recipe field-for-field")
+
+        all_bulk = R.list_recipes(self.db, executable_only=False)
+        self.assertEqual(len(all_bulk), 9)
+
+    def test_empty_catalog_and_missing_db(self):
+        import sqlite3
+        from executor import recipes as R
+        empty_db = os.path.join(self.td.name, "empty.db")
+        build_min_db(empty_db)
+        con = sqlite3.connect(empty_db)
+        try:
+            con.execute("DELETE FROM recipes")
+            con.commit()
+        finally:
+            con.close()
+
+        stats = self._trace_db()
+        self.assertEqual(R.list_recipe_summaries(empty_db), [])
+        self.assertEqual(stats["connections"], 1)
+        self.assertEqual(len(stats["queries"]), 1)
+
+        stats2 = self._trace_db()
+        self.assertEqual(R.list_recipes(empty_db), [])
+        self.assertEqual(stats2["connections"], 1)
+        self.assertEqual(len(stats2["queries"]), 1, "empty catalog must execute only 1 query")
+
+        missing = os.path.join(self.td.name, "nope.db")
+        with self.assertRaises(SystemExit) as cm:
+            R.list_recipe_summaries(missing)
+        self.assertIn("recipe DB not found", str(cm.exception))
+        with self.assertRaises(SystemExit) as cm2:
+            R.list_recipes(missing)
+        self.assertIn("recipe DB not found", str(cm2.exception))
+
+
+class TestRigParallelAndXmlProbe(unittest.TestCase):
+    """ENGINE-ROOM-10: concurrent rig probes with isolation + single nvidia-smi -q -x XML query."""
+
+    def test_detect_runs_three_probes_concurrently(self):
+        import threading
+        barrier = threading.Barrier(3, timeout=2.0)
+
+        def p_smi():
+            barrier.wait()
+            return {"gpu": "NVIDIA GeForce RTX 5090", "vram_gb": 31.8, "driver": "610.47", "cuda_runtime": "13.3"}
+
+        def p_nvcc():
+            barrier.wait()
+            return "12.8"
+
+        def p_wsl():
+            barrier.wait()
+            return "2.7.3.0"
+
+        self.addCleanup(setattr, rigmod, "_nvidia_smi", rigmod._nvidia_smi)
+        self.addCleanup(setattr, rigmod, "_cuda_toolkit", rigmod._cuda_toolkit)
+        self.addCleanup(setattr, rigmod, "_wsl2_version", rigmod._wsl2_version)
+        rigmod._nvidia_smi = p_smi
+        rigmod._cuda_toolkit = p_nvcc
+        rigmod._wsl2_version = p_wsl
+
+        g = rigmod.detect()
+        self.assertEqual(g.gpu, "NVIDIA GeForce RTX 5090")
+        self.assertEqual(g.sm, "sm_120")
+        self.assertEqual(g.cuda_toolkit, "12.8")
+        self.assertEqual(g.wsl2_version, "2.7.3.0")
+
+    def test_detect_isolates_timeout_and_exceptions_per_probe(self):
+        import threading
+        release = threading.Event()
+        self.addCleanup(release.set)
+        self.addCleanup(setattr, rigmod, "_PROBE_TIMEOUT", rigmod._PROBE_TIMEOUT)
+        self.addCleanup(setattr, rigmod, "_nvidia_smi", rigmod._nvidia_smi)
+        self.addCleanup(setattr, rigmod, "_cuda_toolkit", rigmod._cuda_toolkit)
+        self.addCleanup(setattr, rigmod, "_wsl2_version", rigmod._wsl2_version)
+
+        rigmod._PROBE_TIMEOUT = 0.05
+        rigmod._nvidia_smi = lambda: {"gpu": "NVIDIA GeForce RTX 5090", "vram_gb": 31.8, "driver": "610.47", "cuda_runtime": "13.3"}
+        rigmod._cuda_toolkit = lambda: (_ for _ in ()).throw(RuntimeError("nvcc crashed"))
+        rigmod._wsl2_version = lambda: release.wait(timeout=5.0) and "2.7.3.0"
+
+        g = rigmod.detect()
+        self.assertEqual(g.gpu, "NVIDIA GeForce RTX 5090")
+        self.assertEqual(g.vram_gb, 31.8)
+        self.assertIsNone(g.cuda_toolkit)
+        self.assertIsNone(g.wsl2_version)
+
+    def test_nvidia_smi_single_xml_invocation_comma_name_and_na_vram(self):
+        import shutil
+        import subprocess
+        xml_comma = (
+            '<?xml version="1.0" ?>\n'
+            '<!DOCTYPE nvidia_smi_log SYSTEM "nvsmi_device_v12.dtd">\n'
+            '<nvidia_smi_log>\n'
+            '  <driver_version>580.00</driver_version>\n'
+            '  <cuda_version>12.8</cuda_version>\n'
+            '  <gpu id="0">\n'
+            '    <product_name>NVIDIA RTX 5000, Ada Generation</product_name>\n'
+            '    <fb_memory_usage><total>32760 MiB</total></fb_memory_usage>\n'
+            '  </gpu>\n'
+            '</nvidia_smi_log>\n'
+        )
+        calls = []
+        self.addCleanup(setattr, shutil, "which", shutil.which)
+        self.addCleanup(setattr, subprocess, "run", subprocess.run)
+        shutil.which = lambda name: "/usr/bin/nvidia-smi" if name == "nvidia-smi" else None
+
+        def fake_run(cmd, *a, **k):
+            calls.append(cmd)
+            class _R:
+                returncode = 0
+                stdout = xml_comma
+            return _R()
+
+        subprocess.run = fake_run
+        res = rigmod._nvidia_smi()
+        self.assertEqual(len(calls), 1, "XML path must invoke nvidia-smi exactly once")
+        self.assertEqual(calls[0][1:], ["-q", "-x"])
+        self.assertEqual(res["gpu"], "NVIDIA RTX 5000, Ada Generation")
+        self.assertEqual(res["vram_gb"], 32.0)
+        self.assertEqual(res["driver"], "580.00")
+        self.assertEqual(res["cuda_runtime"], "12.8")
+
+        # N/A VRAM and GiB unit checks
+        xml_na = (
+            '<nvidia_smi_log>'
+            '<driver_version>610.47</driver_version>'
+            '<cuda_version>13.3</cuda_version>'
+            '<gpu><product_name>NVIDIA GeForce RTX 5090</product_name>'
+            '<fb_memory_usage><total>N/A</total></fb_memory_usage></gpu>'
+            '</nvidia_smi_log>'
+        )
+        parsed_na = rigmod._parse_smi_xml(xml_na)
+        self.assertEqual(parsed_na["gpu"], "NVIDIA GeForce RTX 5090")
+        self.assertIsNone(parsed_na["vram_gb"])
+        self.assertEqual(rigmod._parse_vram_text("32 GiB"), 32.0)
+
+    def test_nvidia_smi_malformed_xml_falls_back_to_csv_and_header(self):
+        import shutil
+        import subprocess
+        calls = []
+        self.addCleanup(setattr, shutil, "which", shutil.which)
+        self.addCleanup(setattr, subprocess, "run", subprocess.run)
+        shutil.which = lambda name: "/usr/bin/nvidia-smi" if name == "nvidia-smi" else None
+
+        def fake_run(cmd, *a, **k):
+            calls.append(cmd)
+            class _R:
+                returncode = 0
+                stdout = ""
+            if cmd[1:] == ["-q", "-x"]:
+                _R.stdout = "<nvidia_smi_log><broken"
+            elif "--query-gpu=name,memory.total,driver_version" in cmd:
+                _R.stdout = "NVIDIA GeForce RTX 5090, 32607, 610.47\n"
+            else:
+                _R.stdout = "| NVIDIA-SMI 610.47   Driver Version: 610.47   CUDA UMD Version: 13.3 |\n"
+            return _R()
+
+        subprocess.run = fake_run
+        res = rigmod._nvidia_smi()
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(res["gpu"], "NVIDIA GeForce RTX 5090")
+        self.assertEqual(res["vram_gb"], 31.8)
+        self.assertEqual(res["driver"], "610.47")
+        self.assertEqual(res["cuda_runtime"], "13.3")
+
+        # Non-zero exit from `nvidia-smi -q -x` also falls back cleanly
+        calls.clear()
+
+        def fake_run_nonzero(cmd, *a, **k):
+            calls.append(cmd)
+            class _R:
+                returncode = 0
+                stdout = ""
+            if cmd[1:] == ["-q", "-x"]:
+                _R.returncode = 2
+                _R.stdout = ""
+            elif "--query-gpu=name,memory.total,driver_version" in cmd:
+                _R.stdout = "NVIDIA GeForce RTX 5090, 32607, 610.47\n"
+            else:
+                _R.stdout = "| NVIDIA-SMI 610.47   Driver Version: 610.47   CUDA UMD Version: 13.3 |\n"
+            return _R()
+
+        subprocess.run = fake_run_nonzero
+        res2 = rigmod._nvidia_smi()
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(res2["gpu"], "NVIDIA GeForce RTX 5090")
+        self.assertEqual(res2["cuda_runtime"], "13.3")
+
+
 if __name__ == "__main__":
     unittest.main()

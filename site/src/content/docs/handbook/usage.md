@@ -107,9 +107,9 @@ PLAN (DRY-RUN):
    3.! [materialize] extract into instance dir
         $ unzip …\artifact-cache\<key> -> …\instances\<slug>-…/
         undo: rmtree …\instances\<slug>-…  =>  instance tree removed
-   4.! [activate  ] write per-instance launch shim (no global PATH)
-        $ write …\instances\<slug>-…/run.cmd
-        undo: del …/run.cmd  =>  shim removed; global PATH never touched
+   4.! [activate  ] write per-instance launch spec + static launcher (no global PATH)
+        $ write …\instances\<slug>-…/launch.json + …/run.py
+        undo: del …/launch.json …/run.py  =>  launcher removed; global PATH never touched
    5.! [activate  ] launch llama-server :8080 (+identity cookie)
         $ llama-server.exe -m <model> -ngl 99 -fa --host 127.0.0.1 --port 8080
         undo: stop iff pid alive AND exe under instance dir (identity-verified)  =>  our :8080 server stopped; other llama.cpp untouched

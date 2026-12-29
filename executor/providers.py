@@ -27,12 +27,48 @@ _NEXT = "provisioning (materialize/launch/probe) is not wired for this backend y
 
 _DIRECT_SUFFIXES = (".zip", ".whl", ".tar.gz", ".7z")
 
+_CONTROL_CHARS = ("\x00", "\r", "\n")
+
+_RUN_PY_SOURCE = '''"""Static per-instance launcher — reads launch.json and execs without a shell."""
+from __future__ import annotations
+import json
+import os
+import subprocess
+
+
+def main() -> int:
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "launch.json"), encoding="utf-8") as f:
+        spec = json.load(f)
+    proc = subprocess.run(spec["cmd"], cwd=spec.get("cwd"), shell=False, check=False)
+    return proc.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+'''
+
+
+def _validate_launch_path(value: str | None, label: str) -> str:
+    """Reject empty or control-character-bearing launch paths before spawning any process."""
+    if not isinstance(value, str) or not value or not value.strip():
+        raise RuntimeError(f"ANDON: invalid {label} path: empty")
+    if any(ch in value for ch in _CONTROL_CHARS):
+        raise RuntimeError(
+            f"ANDON: invalid {label} path contains control characters: {value!r}"
+        )
+    return value
+
 
 def _safe_extract_zip(zip_path: str, dest_dir: str) -> None:
-    """Extract a zip archive while rejecting path traversal and symlink entries."""
+    """Extract a zip archive while rejecting control characters, traversal, and symlink entries."""
     dest_real = os.path.realpath(dest_dir)
     with zipfile.ZipFile(zip_path) as z:
         for member in z.infolist():
+            if any(ch in member.filename for ch in _CONTROL_CHARS):
+                raise RuntimeError(
+                    f"ANDON: unsafe control character in archive entry: {member.filename!r}"
+                )
             mode = (member.external_attr >> 16) & 0o170000
             if mode == stat.S_IFLNK:
                 raise RuntimeError(f"ANDON: unsafe symlink entry in archive: {member.filename}")
@@ -109,10 +145,10 @@ class NativeWinCompile(Provider):
         return inst_dir
 
     def launch(self, recipe, rig, inst_dir, engine_dir, *, model, port, update):
-        """Locate llama-server.exe, port-guard, write the per-instance shim, Popen.
+        """Locate llama-server.exe, validate paths, port-guard, write launch.json + run.py, Popen.
 
-        Returns (proc, server_path). The 'stop' compensator (pid/port) is appended to the ledger
-        by run() the moment proc.pid is known — launch only does the side effects.
+        Returns (proc, server_path). The 'stop' compensator (pid/port/started_at) is appended to
+        the ledger by run() the moment proc.pid is known — launch only does the side effects.
 
         PROVISION-B-002: a bound 127.0.0.1:{port} ANDONs BEFORE Popen with an actionable message.
 
@@ -121,12 +157,14 @@ class NativeWinCompile(Provider):
         server the moment it writes that much to stderr — and nobody ever read it on the happy
         path. A logfile can never fill, AND the operator gets the server's output for free; probe()
         reads its TAIL to enrich the early-death ANDON."""
+        _validate_launch_path(model, "model")
         server = None
         for r, _, files in os.walk(engine_dir):
             if "llama-server.exe" in files:
                 server = os.path.join(r, "llama-server.exe"); break
         if not server:
             raise RuntimeError(f"ANDON: llama-server.exe not found under {engine_dir}")
+        _validate_launch_path(server, "server")
 
         # PROVISION-B-002: refuse to launch onto an already-bound port (else a second instance
         # silently fails the health probe 60s later, or worse collides with an unrelated server).
@@ -135,17 +173,22 @@ class NativeWinCompile(Provider):
                 f"ANDON: 127.0.0.1:{port} is already in use — refusing to launch.\n"
                 f"  stop whatever holds it (`er status` / Task Manager) or pass --port <free>.")
 
-        shim = os.path.join(inst_dir, "run.cmd")
+        os.makedirs(inst_dir, exist_ok=True)
         cmd = [server, "-m", model, "-ngl", "99", "-fa", "--host", "127.0.0.1", "--port", str(port)]
-        with open(shim, "w", encoding="utf-8") as f:
-            f.write(" ".join(f'"{c}"' for c in cmd) + "\n")
+        cwd = os.path.dirname(server)
+        launch_spec_path = os.path.join(inst_dir, "launch.json")
+        with open(launch_spec_path, "w", encoding="utf-8") as f:
+            json.dump({"cmd": cmd, "cwd": cwd}, f, indent=2)
+            f.write("\n")
+        launcher_path = os.path.join(inst_dir, "run.py")
+        with open(launcher_path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(_RUN_PY_SOURCE)
         update(log=f"[activate] launch {os.path.basename(server)} :{port} (-> server.log)")
         # Redirect to a per-instance logfile so the pipe buffer can NEVER fill a long-lived server.
         # The child inherits a duplicated handle; the parent's copy is closed once Popen has spawned.
-        os.makedirs(inst_dir, exist_ok=True)
         logf = open(_server_log_path(inst_dir), "ab")
         try:
-            proc = subprocess.Popen(cmd, cwd=os.path.dirname(server),
+            proc = subprocess.Popen(cmd, cwd=cwd,
                                     stdout=logf, stderr=subprocess.STDOUT,
                                     creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
         finally:

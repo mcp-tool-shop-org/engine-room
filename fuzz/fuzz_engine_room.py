@@ -16,7 +16,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from executor import providers, provision, resolve, rig  # noqa: E402
+from executor import providers, provision, recipes, resolve, rig  # noqa: E402
 from executor.recipes import Baseline, Constraint, Recipe  # noqa: E402
 
 
@@ -37,14 +37,19 @@ def TestOneInput(data: bytes) -> None:
     """Fuzz all untrusted input parsers and constraint/archive evaluators."""
     text = data.decode("utf-8", errors="replace")
 
-    # 1. Rig parsers (nvidia-smi CSV, CUDA header, WSL2 UTF-16/UTF-8, GPU SM table)
+    # 1. Rig parsers (nvidia-smi CSV/XML, CUDA header, WSL2 UTF-16/UTF-8, GPU SM table)
     rig._parse_smi_query(text)
+    rig._parse_smi_xml(text)
     rig._parse_cuda_runtime(text)
     rig._parse_wsl2_version(data)
     rig._parse_wsl2_version(text)
     rig._sm_for(text)
 
-    # 2. Version / constraint / baseline evaluators
+    # 2. Slug validation, version / constraint / baseline evaluators
+    try:
+        safe_slug = recipes.validate_slug(text[:32])
+    except RuntimeError:
+        safe_slug = "fuzz"
     resolve._ver(text)
     resolve._sm_num(text)
     sample_rig = _fuzz_rig()
@@ -53,7 +58,7 @@ def TestOneInput(data: bytes) -> None:
         resolve._eval_constraint(c, sample_rig)
 
     recipe = Recipe(
-        slug=text[:32] or "fuzz",
+        slug=safe_slug,
         name=text[:64] or "fuzz",
         kind="launchable-server",
         backend="native-win-compile",
