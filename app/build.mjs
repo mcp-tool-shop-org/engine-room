@@ -18,7 +18,7 @@ const css = read('styles.css');
 
 // 1) stylesheet link -> inline <style>
 html = html.replace(/<link rel="stylesheet" href="styles\.css"\s*\/?>/,
-  `<style>\n${css}\n</style>`);
+  () => `<style>\n${css}\n</style>`);
 
 // 2) drop the Claude-Design canvas thumbnail template (not needed in the standalone)
 html = html.replace(/<template id="__bundler_thumbnail">[\s\S]*?<\/template>\s*/,'');
@@ -27,7 +27,7 @@ html = html.replace(/<template id="__bundler_thumbnail">[\s\S]*?<\/template>\s*/
 for (const f of ['data.js', 'engine.js', 'ui.js']) {
   const tag = new RegExp(`<script src="${f.replace('.', '\\.')}"></script>`);
   if (!tag.test(html)) throw new Error(`source tag for ${f} not found in index.html`);
-  html = html.replace(tag, `<script>\n${safeJs(read(f))}\n</script>`);
+  html = html.replace(tag, () => `<script>\n${safeJs(read(f))}\n</script>`);
 }
 
 const out = join(HERE, 'dist', 'control-panel.html');
