@@ -6,7 +6,7 @@
 <title>engine-room — Control Panel</title>
 <link rel="stylesheet" href="styles.css">
 <template id="__bundler_thumbnail">
-  <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
     <rect width="100" height="100" fill="#0a1422"/>
     <g transform="translate(50 50)" fill="none" stroke="#34e0a1">
       <circle r="22" stroke-width="2" opacity=".4"/>
@@ -18,12 +18,13 @@
 </head>
 <body>
 <div class="app" id="app" data-online="true">
+  <a class="skip-link" href="#main">Skip to main content</a>
 
   <!-- ============ Top bar ============ -->
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" id="brand-mark"></span>
-      <span class="brand-name">engine<span class="dash">-</span>room</span>
+      <h1 class="brand-name">engine<span class="dash">-</span>room</h1>
     </div>
     <div class="rig-strip" aria-label="rig status">
       <div class="rig-item"><span class="rig-k">GPU</span><span class="rig-v mono" id="rig-gpu"></span></div>
@@ -32,7 +33,7 @@
       <div class="rig-item"><span class="rig-k">CUDA</span><span class="rig-v mono" id="rig-cuda"></span></div>
     </div>
     <div class="top-actions">
-      <button class="exec-toggle" id="exec" data-act="toggle-exec" data-online="true" aria-label="toggle executor connection">
+      <button class="exec-toggle" id="exec" data-act="toggle-exec" data-online="true" aria-pressed="true">
         <span class="exec-dot"></span><span class="exec-label">Executor connected</span>
       </button>
       <button class="icon-btn" data-act="toggle-theme" aria-label="toggle light/dark theme"><span id="theme-ico"></span></button>
@@ -40,13 +41,14 @@
   </header>
 
   <!-- ============ Read-only banner ============ -->
-  <div class="readonly-banner" id="readonly-banner" role="status" hidden>
+  <div class="readonly-banner" id="readonly-banner" hidden>
     <span class="dot"></span>
     <span><b>Read-only.</b> No executor is connected — this is your everyday “what can I run?” browser. Recipes, baselines, and trust signals are all visible; running is disabled until you connect.</span>
   </div>
+  <div id="sr-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <!-- ============ Main split ============ -->
-  <div class="main" id="main">
+  <main class="main" id="main" tabindex="-1">
     <!-- Catalog -->
     <section class="catalog-col" aria-label="recipe catalog">
       <div class="filterbar">
@@ -72,8 +74,8 @@
     </section>
 
     <!-- Detail -->
-    <section class="detail-col" id="detail" aria-label="recipe detail" aria-live="polite"></section>
-  </div>
+    <section class="detail-col" id="detail" aria-label="recipe detail"></section>
+  </main>
 
   <div id="modal-host"></div>
   <div class="toasts" id="toasts" aria-live="polite"></div>

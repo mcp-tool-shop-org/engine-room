@@ -14,7 +14,7 @@ export default defineConfig({
         'Recipe-driven provisioner for local AI engines — the executor over the tensor-engine recipe layer',
       logo: {
         src: './src/assets/logo.png',
-        alt: 'engine-room',
+        alt: '',
         replacesTitle: false,
       },
       disable404Route: true,

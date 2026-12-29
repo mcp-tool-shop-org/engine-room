@@ -24,10 +24,10 @@
   --panel-2: rgba(12, 22, 38, 0.8);
   --panel-solid: #111e32;
   --hair: rgba(150, 180, 220, 0.12);
-  --hair-strong: rgba(150, 180, 220, 0.22);
+  --hair-strong: rgba(150, 180, 220, 0.54);
   --ink: #e7eef7;
   --ink-dim: #9fb2c9;
-  --ink-faint: #6c8099;
+  --ink-faint: #879cb6;
   --accent: #34e0a1;      /* GO / healthy */
   --accent-dim: rgba(52, 224, 161, 0.16);
   --cyan: #4fc3f7;
@@ -54,22 +54,22 @@
   --panel-2: rgba(248, 251, 255, 0.92);
   --panel-solid: #ffffff;
   --hair: rgba(15, 27, 45, 0.12);
-  --hair-strong: rgba(15, 27, 45, 0.2);
+  --hair-strong: rgba(15, 27, 45, 0.50);
   --ink: #0f1b2d;
   --ink-dim: #44586f;
   --ink-faint: #556578;   /* darkened from #7488a0 → 5.97:1 on white panel (AA) */
-  --accent: #08794f;      /* darkened from #0f9d6c → 5.24:1 on panel-2 for small text (AA) */
-  --accent-dim: rgba(15, 157, 108, 0.14);
-  --cyan: #1a72a6;        /* darkened from #1f7fb8 → 5.06:1 on panel-2 for small text (AA) */
-  --cyan-dim: rgba(31, 127, 184, 0.12);
-  --warn: #9c6410;        /* darkened from #b9791a → 4.77:1 on panel-2 for small text (AA) */
-  --warn-dim: rgba(185, 121, 26, 0.14);
-  --andon: #d83a3a;
-  --andon-dim: rgba(216, 58, 58, 0.1);
-  --andon-glow: rgba(216, 58, 58, 0.3);
-  --modifier: #7d4fb8;    /* darkened from #c08bf0 → 5.49:1 on panel-2 (AA); dark theme keeps #c08bf0 */
-  --modifier-dim: rgba(125, 79, 184, 0.14);
-  --modifier-hair: rgba(125, 79, 184, 0.22);
+  --accent: #066944;      /* darkened for >=4.5:1 AA across light surfaces */
+  --accent-dim: rgba(6, 105, 68, 0.14);
+  --cyan: #115f8f;        /* darkened for >=4.5:1 AA across light surfaces */
+  --cyan-dim: rgba(17, 95, 143, 0.12);
+  --warn: #825008;        /* darkened for >=4.5:1 AA across light surfaces */
+  --warn-dim: rgba(130, 80, 8, 0.14);
+  --andon: #b52424;
+  --andon-dim: rgba(181, 36, 36, 0.1);
+  --andon-glow: rgba(181, 36, 36, 0.3);
+  --modifier: #683fa3;    /* darkened for >=4.5:1 AA across light surfaces */
+  --modifier-dim: rgba(104, 63, 163, 0.14);
+  --modifier-hair: rgba(104, 63, 163, 0.22);
   --shadow: 0 16px 40px -22px rgba(15, 27, 45, 0.35);
 }
 
@@ -89,19 +89,30 @@ body {
 button { font-family: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 4px; }
 [hidden] { display: none !important; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.skip-link {
+  position: absolute; left: -9999px; top: 8px; z-index: 200;
+  padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 13px;
+  background: var(--panel-solid); color: var(--ink); border: 2px solid var(--cyan);
+  text-decoration: none; box-shadow: var(--shadow);
+}
+.skip-link:focus, .skip-link:focus-visible { left: 8px; }
 
 /* ---------- App shell ---------- */
 .app { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
 
 .topbar {
-  display: flex; align-items: center; gap: 18px;
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
   padding: 12px 20px; border-bottom: 1px solid var(--hair);
-  background: var(--panel-2); border-bottom: 1px solid var(--hair);
+  background: var(--panel-2);
   flex: 0 0 auto;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand-mark { width: 26px; height: 26px; flex: 0 0 auto; }
-.brand-name { font-weight: 600; font-size: 15px; letter-spacing: 0.01em; }
+.brand-name { margin: 0; font-weight: 600; font-size: 15px; letter-spacing: 0.01em; }
 .brand-name .dash { color: var(--accent); }
 
 .rig-strip {
@@ -142,7 +153,23 @@ button { font-family: inherit; cursor: pointer; }
 
 /* ---------- Main split ---------- */
 .main { display: grid; grid-template-columns: minmax(340px, 440px) minmax(0, 1fr); flex: 1 1 auto; min-height: 0; overflow: hidden; }
-@media (max-width: 760px) { .main { grid-template-columns: 1fr; } .detail-col { display: none; } .main.detail-open .catalog-col { display: none; } .main.detail-open .detail-col { display: flex; } }
+.detail-back { display: none; margin-bottom: 12px; }
+@media (max-width: 760px) {
+  .app { height: auto; min-height: 100vh; }
+  .topbar { padding: 10px 12px; gap: 10px 14px; }
+  .rig-strip { margin-left: 0; padding-left: 0; border-left: none; flex-wrap: wrap; gap: 10px 14px; }
+  .main { grid-template-columns: 1fr; height: auto; min-height: 0; overflow: visible; }
+  .catalog-col, .detail-col { overflow: visible; }
+  .detail { height: auto; }
+  .detail-col { display: none; }
+  .main.detail-open .catalog-col { display: none; }
+  .main.detail-open .detail-col { display: flex; }
+  .detail-back { display: inline-flex; }
+  .filterbar { padding: 12px; }
+  .catalog { padding: 10px; overflow: visible; }
+  .detail-scroll { padding: 14px 12px 32px; overflow: visible; }
+  .form-grid, .gauges { grid-template-columns: 1fr; }
+}
 
 .catalog-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-right: 1px solid var(--hair); }
 .detail-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
@@ -153,6 +180,7 @@ button { font-family: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 8px; padding: 9px 12px;
   border-radius: 10px; border: 1px solid var(--hair-strong); background: var(--panel-2);
 }
+.search:focus-within { outline: 2px solid var(--cyan); outline-offset: 2px; border-color: var(--cyan); }
 .search input { flex: 1; background: none; border: none; color: var(--ink); font-size: 13px; outline: none; }
 .search input::placeholder { color: var(--ink-faint); }
 .filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
@@ -173,7 +201,7 @@ button { font-family: inherit; cursor: pointer; }
 
 .card {
   position: relative; text-align: left; width: 100%;
-  border: 1px solid var(--hair); border-radius: var(--radius);
+  border: 1px solid var(--hair-strong); border-radius: var(--radius);
   background: var(--panel); padding: 14px; color: inherit;
   display: flex; flex-direction: column; gap: 10px;
   transition: border-color .15s, transform .12s, background .15s;
@@ -203,7 +231,8 @@ button { font-family: inherit; cursor: pointer; }
 /* ---------- Trust badges ---------- */
 .badges { display: flex; gap: 6px; flex-wrap: wrap; }
 .badge {
-  position: relative; display: inline-flex; align-items: center; gap: 5px;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 24px; min-width: 24px;
   font-size: 11px; padding: 3px 8px; border-radius: 6px; cursor: help;
   border: 1px solid var(--hair-strong); background: var(--panel-2); color: var(--ink-dim);
 }
@@ -226,8 +255,19 @@ button { font-family: inherit; cursor: pointer; }
   color: var(--ink); font-size: 11.5px; line-height: 1.4; text-align: left;
   opacity: 0; pointer-events: none; transition: opacity .14s, transform .14s; z-index: 60;
 }
-.badge:hover .tip, .badge:focus-visible .tip, .has-tip:hover .tip, .has-tip:focus-within .tip {
-  opacity: 1; transform: translateX(-50%) translateY(0);
+.badge .tip::after, .has-tip .tip::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px;
+}
+.badge:not([data-tip-dismissed="true"]):hover .tip,
+.badge:not([data-tip-dismissed="true"]):focus-visible .tip,
+.has-tip:not([data-tip-dismissed="true"]):hover .tip,
+.has-tip:not([data-tip-dismissed="true"]):focus-within .tip,
+.tip:hover {
+  opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto;
+}
+.badge[data-tip-dismissed="true"] .tip,
+.has-tip[data-tip-dismissed="true"] .tip {
+  opacity: 0 !important; pointer-events: none !important;
 }
 .tip .tip-k { color: var(--ink-faint); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
 .tip .mono { color: var(--cyan); }
@@ -271,8 +311,8 @@ button { font-family: inherit; cursor: pointer; }
 @keyframes slideIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 .detail.anim { animation: slideIn .22s ease; }
 
-.dh-top { display: flex; align-items: flex-start; gap: 14px; }
-.dh-title { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.dh-top { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.dh-title { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 .dh-sub { color: var(--ink-dim); font-size: 13px; margin-top: 2px; }
 .dh-badges { margin-top: 14px; display: flex; gap: 7px; flex-wrap: wrap; }
 
@@ -285,14 +325,18 @@ button { font-family: inherit; cursor: pointer; }
 .willdo li { display: flex; gap: 9px; color: var(--ink-dim); font-size: 13px; }
 .willdo li .n { font-family: var(--font-mono); color: var(--cyan); font-size: 11px; flex: 0 0 auto; margin-top: 1px; }
 
-.panel-box { border: 1px solid var(--hair); border-radius: var(--radius); background: var(--panel); padding: 16px; }
+.panel-box { border: 1px solid var(--hair); border-radius: var(--radius); background: var(--panel); padding: 16px; min-width: 0; overflow-x: auto; }
 
 /* config form */
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .field { display: flex; flex-direction: column; gap: 5px; }
 .field label { font-size: 11.5px; color: var(--ink-dim); display: flex; align-items: center; gap: 6px; }
-.field .lock { font-size: 9.5px; color: var(--ink-faint); border: 1px solid var(--hair-strong);
-  border-radius: 4px; padding: 1px 5px; text-transform: uppercase; letter-spacing: 0.05em; }
+.field .lock {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 24px; min-width: 24px;
+  font-size: 9.5px; color: var(--ink-faint); border: 1px solid var(--hair-strong);
+  border-radius: 4px; padding: 1px 6px; text-transform: uppercase; letter-spacing: 0.05em;
+}
 .field input, .field select {
   font-family: var(--font-mono); font-size: 13px; padding: 8px 10px; border-radius: 8px;
   border: 1px solid var(--hair-strong); background: var(--panel-2); color: var(--ink); outline: none;
@@ -313,10 +357,12 @@ button { font-family: inherit; cursor: pointer; }
 .btn-primary { background: var(--accent); color: #06241a; border-color: transparent; }
 [data-theme="light"] .btn-primary { color: #fff; }
 .btn-cyan { background: var(--cyan); color: #04263b; border-color: transparent; }
+[data-theme="light"] .btn-cyan { color: #ffffff; }
 .btn-ghost { background: transparent; }
 .btn-danger { background: var(--andon); color: #2a0606; border-color: transparent; }
 [data-theme="light"] .btn-danger { color: #fff; }
 .btn-warn { background: var(--warn); color: #2a1c02; border-color: transparent; }
+[data-theme="light"] .btn-warn { color: #ffffff; }
 .btn .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent;
   border-radius: 50%; animation: rot .7s linear infinite; }
 @keyframes rot { to { transform: rotate(360deg); } }
@@ -441,7 +487,7 @@ button { font-family: inherit; cursor: pointer; }
 .fleet .req { font-size: 10px; color: var(--ink-faint); }
 
 /* output path (producer) */
-.outfile { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 13px;
+.outfile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 13px;
   padding: 12px 14px; border-radius: 10px; border: 1px dashed var(--hair-strong); background: var(--panel-2); color: var(--ink-dim); }
 .outfile.written { border-style: solid; border-color: var(--accent); color: var(--ink); }
 .outfile .hash { color: var(--ink-faint); font-size: 11px; margin-left: auto; }
@@ -453,7 +499,7 @@ button { font-family: inherit; cursor: pointer; }
 .comp-label { font-weight: 600; font-size: 13px; }
 .comp-gate { font-size: 10px; color: var(--warn); border: 1px solid var(--warn-dim); border-radius: 5px;
   padding: 1px 6px; text-transform: uppercase; letter-spacing: 0.05em; }
-.comp-cmd { font-family: var(--font-mono); font-size: 11.5px; color: var(--cyan); margin-top: 6px; }
+.comp-cmd { font-family: var(--font-mono); font-size: 11.5px; color: var(--cyan); margin-top: 6px; overflow-wrap: anywhere; }
 .comp-post { font-size: 11.5px; color: var(--ink-dim); margin-top: 4px; }
 .comp-post b { color: var(--ink); }
 
@@ -463,12 +509,18 @@ button { font-family: inherit; cursor: pointer; }
 @keyframes fade { from { opacity: 0; } }
 .modal {
   width: min(520px, calc(100vw - 40px)); border-radius: 16px; background: var(--panel-solid);
-  border: 1px solid var(--hair-strong); box-shadow: var(--shadow); padding: 24px; animation: modalIn .2s ease;
+  color: var(--ink); border: 1px solid var(--hair-strong); box-shadow: var(--shadow);
+  padding: 0; margin: auto; overflow: visible; animation: modalIn .2s ease;
 }
+dialog.modal:not([open]) { display: none; }
+dialog.modal::backdrop {
+  background: rgba(4, 9, 18, 0.66); backdrop-filter: blur(3px); animation: fade .15s ease;
+}
+.modal-inner { padding: 24px; }
 @keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 .modal-gate { border-top: 4px solid var(--warn); }
 .modal-danger { border-top: 4px solid var(--andon); }
-.modal-h { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; }
+.modal-h { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; }
 .modal-h .warn-ico { color: var(--warn); }
 .modal-h .danger-ico { color: var(--andon); }
 .blast {
@@ -499,22 +551,28 @@ button { font-family: inherit; cursor: pointer; }
 .tiny { font-size: 11.5px; }
 .mt8 { margin-top: 8px; } .mt12 { margin-top: 12px; } .mt16 { margin-top: 16px; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 9px 16px; font-size: 12.5px; align-items: baseline; }
-.kv dt { color: var(--ink-faint); white-space: nowrap; } .kv dd { margin: 0; font-family: var(--font-mono); color: var(--ink); }
+.kv dt { color: var(--ink-faint); white-space: nowrap; } .kv dd { margin: 0; font-family: var(--font-mono); color: var(--ink); overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 </style>
 </head>
 <body>
 <div class="app" id="app" data-online="true">
+  <a class="skip-link" href="#main">Skip to main content</a>
 
   <!-- ============ Top bar ============ -->
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" id="brand-mark"></span>
-      <span class="brand-name">engine<span class="dash">-</span>room</span>
+      <h1 class="brand-name">engine<span class="dash">-</span>room</h1>
     </div>
     <div class="rig-strip" aria-label="rig status">
       <div class="rig-item"><span class="rig-k">GPU</span><span class="rig-v mono" id="rig-gpu"></span></div>
@@ -523,7 +581,7 @@ button { font-family: inherit; cursor: pointer; }
       <div class="rig-item"><span class="rig-k">CUDA</span><span class="rig-v mono" id="rig-cuda"></span></div>
     </div>
     <div class="top-actions">
-      <button class="exec-toggle" id="exec" data-act="toggle-exec" data-online="true" aria-label="toggle executor connection">
+      <button class="exec-toggle" id="exec" data-act="toggle-exec" data-online="true" aria-pressed="true">
         <span class="exec-dot"></span><span class="exec-label">Executor connected</span>
       </button>
       <button class="icon-btn" data-act="toggle-theme" aria-label="toggle light/dark theme"><span id="theme-ico"></span></button>
@@ -531,13 +589,14 @@ button { font-family: inherit; cursor: pointer; }
   </header>
 
   <!-- ============ Read-only banner ============ -->
-  <div class="readonly-banner" id="readonly-banner" role="status" hidden>
+  <div class="readonly-banner" id="readonly-banner" hidden>
     <span class="dot"></span>
     <span><b>Read-only.</b> No executor is connected — this is your everyday “what can I run?” browser. Recipes, baselines, and trust signals are all visible; running is disabled until you connect.</span>
   </div>
+  <div id="sr-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <!-- ============ Main split ============ -->
-  <div class="main" id="main">
+  <main class="main" id="main" tabindex="-1">
     <!-- Catalog -->
     <section class="catalog-col" aria-label="recipe catalog">
       <div class="filterbar">
@@ -563,8 +622,8 @@ button { font-family: inherit; cursor: pointer; }
     </section>
 
     <!-- Detail -->
-    <section class="detail-col" id="detail" aria-label="recipe detail" aria-live="polite"></section>
-  </div>
+    <section class="detail-col" id="detail" aria-label="recipe detail"></section>
+  </main>
 
   <div id="modal-host"></div>
   <div class="toasts" id="toasts" aria-live="polite"></div>
@@ -957,17 +1016,17 @@ const STATE = {
 
 /* ---- icons (inline, no external assets) ---- */
 const ICON = {
-  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
-  x:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
-  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>',
-  dash:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
-  scale: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 8 3 14h8L7 8ZM17 8l-4 6h8l-4-6ZM4 21h16"/></svg>',
-  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
-  sun:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>',
-  moon:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',
-  plug:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5M9 7V2M15 7V2M7 7h10v3a5 5 0 0 1-10 0V7Z"/></svg>',
-  reactor:'<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="1.6" opacity=".4"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 4v6M16 22v6M4 16h6M22 16h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M7 7l4.2 4.2M20.8 20.8 25 25M25 7l-4.2 4.2M11.2 20.8 7 25" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".6"/></svg>',
-  empty: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 14h2"/></svg>',
+  check: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  x:     '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  alert: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>',
+  dash:  '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+  scale: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 8 3 14h8L7 8ZM17 8l-4 6h8l-4-6ZM4 21h16"/></svg>',
+  search:'<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
+  sun:   '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>',
+  moon:  '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',
+  plug:  '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5M9 7V2M15 7V2M7 7h10v3a5 5 0 0 1-10 0V7Z"/></svg>',
+  reactor:'<svg aria-hidden="true" focusable="false" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="1.6" opacity=".4"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 4v6M16 22v6M4 16h6M22 16h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M7 7l4.2 4.2M20.8 20.8 25 25M25 7l-4.2 4.2M11.2 20.8 7 25" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".6"/></svg>',
+  empty: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 14h2"/></svg>',
 };
 
 const uid = () => '0x' + Math.floor(Math.random() * 0xffff).toString(16).toUpperCase().padStart(3, '0');
@@ -1162,6 +1221,7 @@ const SIM = {
         if (step.status !== 'active') { clearInterval(pv); return; }
         // approach but never reach 1 until the step actually completes
         step._progress = Math.min(0.96, step._progress + tick / ramp);
+        if (typeof patchStepProgress === 'function' && patchStepProgress(recipe, inst)) return;
         render();
       }, tick);
       inst._intervals.push(pv);
@@ -1249,6 +1309,7 @@ const SIM = {
       t.vram = Math.min(targetVram, t.vram + targetVram / 6 + Math.random() * 0.3);
       t.temp = Math.min(recipe.id === 'vllm-wsl' ? 71 : 64, t.temp + 3 + Math.random() * 2);
       t.power = Math.min(recipe.id === 'vllm-wsl' ? 410 : 352, t.power + 40 + Math.random() * 10);
+      if (typeof patchTelemetry === 'function' && patchTelemetry(recipe, inst)) return;
       render();
     }, 600);
     inst._intervals.push(iv);
@@ -1497,7 +1558,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;', "'":'&#39;' }[c]));
 const selEsc = (s) => (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
   ? CSS.escape(String(s))
-  : String(s).replace(/["\\]/g, '\\<script src="ui.js"></script>');
+  : String(s).replace(/["\\]/g, '\\$&');
 let booting = true;
 let catalogError = false;   // set when the catalog GET fails (offline/read-only boot)
 
@@ -1508,24 +1569,43 @@ function filtersActive() {
   return !!(f.q.trim() || f.kind || f.verified || f.resolvable || f.commercial);
 }
 
-/* ---------- badges ---------- */
-function badge(cls, icon, label, tipTitle, tipMono) {
-  const tip = tipTitle ? `<span class="tip"><span class="tip-k">${esc(tipTitle)}</span>${tipMono ? `<br><span class="mono">${esc(tipMono)}</span>` : ''}</span>` : '';
-  return `<span class="badge ${cls}" tabindex="0" role="note" aria-label="${esc(label)}. ${esc(tipTitle || '')} ${esc(tipMono || '')}">${icon}<span>${esc(label)}</span>${tip}</span>`;
+let srTimer = null;
+let modalOpener = null;
+
+function announce(msg, debounceMs = 0) {
+  if (srTimer) { clearTimeout(srTimer); srTimer = null; }
+  const write = () => {
+    const el = $('#sr-status');
+    if (!el) return;
+    el.textContent = msg;
+  };
+  if (debounceMs > 0) srTimer = setTimeout(write, debounceMs);
+  else write();
 }
-function trustBadges(r) {
+function announceFilterCount(debounceMs = 0) {
+  const n = filtered().length;
+  announce(`${n} recipe${n === 1 ? '' : 's'} shown`, debounceMs);
+}
+
+/* ---------- badges ---------- */
+function badge(cls, icon, label, tipTitle, tipMono, interactive = false) {
+  const tip = tipTitle ? `<span class="tip"><span class="tip-k">${esc(tipTitle)}</span>${tipMono ? `<br><span class="mono">${esc(tipMono)}</span>` : ''}</span>` : '';
+  const focusAttrs = interactive ? ` tabindex="0" role="note" aria-label="${esc(label)}. ${esc(tipTitle || '')} ${esc(tipMono || '')}"` : '';
+  return `<span class="badge ${cls}"${focusAttrs}>${icon}<span>${esc(label)}</span>${tip}</span>`;
+}
+function trustBadges(r, interactive = false) {
   const t = r.trust; let h = '';
   h += t.verified
-    ? badge('ok', ICON.check, 'verified', 'Claims grounded in a cited source', t.verifiedSource)
-    : badge('gray', ICON.dash, 'unverified', 'No cited source backing the claims');
+    ? badge('ok', ICON.check, 'verified', 'Claims grounded in a cited source', t.verifiedSource, interactive)
+    : badge('gray', ICON.dash, 'unverified', 'No cited source backing the claims', null, interactive);
   h += t.resolvable === 'yes'
-    ? badge('ok', ICON.check, 'resolvable', 'Pinned artifacts still install today')
+    ? badge('ok', ICON.check, 'resolvable', 'Pinned artifacts still install today', null, interactive)
     : t.resolvable === 'no'
-      ? badge('bad', ICON.alert, "won't resolve", 'A pinned artifact no longer installs', t.failingPin)
-      : badge('gray', ICON.dash, 'unchecked', 'Resolvability not yet probed');
+      ? badge('bad', ICON.alert, "won't resolve", 'A pinned artifact no longer installs', t.failingPin, interactive)
+      : badge('gray', ICON.dash, 'unchecked', 'Resolvability not yet probed', null, interactive);
   const cl = t.commercial === 'yes' ? 'ok' : t.commercial === 'conditional' ? 'warn' : 'bad';
   const lbl = t.commercial === 'yes' ? 'commercial' : t.commercial === 'conditional' ? 'conditional' : 'no commercial';
-  h += badge(cl, ICON.scale, lbl, 'License', t.license);
+  h += badge(cl, ICON.scale, lbl, 'License', t.license, interactive);
   return h;
 }
 
@@ -1572,7 +1652,7 @@ function card(r, tabStopId) {
       ${statusPill(inst)}
     </div>
     <div class="card-blurb">${esc(r.blurb)}</div>
-    <div class="badges">${trustBadges(r)}</div>
+    <div class="badges">${trustBadges(r, false)}</div>
     <div class="card-foot">
       <span class="lane">${esc(r.backend || 'inherits target')}</span>
       <span class="baseline-mini">${baseTxt}</span>
@@ -1625,7 +1705,7 @@ function sparkline(history, baselineV, breachLow) {
   const pts = history.map((v, i) => `${(i * stepX).toFixed(1)},${y(v).toFixed(1)}`);
   const last = history[history.length - 1];
   const breach = breachLow && last < baselineV;
-  return `<svg class="spark" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true">
+  return `<svg class="spark" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     <path class="fill" d="M0,46 ${pts.map(p => 'L' + p).join(' ')} L100,46 Z"/>
     <line class="base-line" x1="0" x2="100" y1="${y(baselineV).toFixed(1)}" y2="${y(baselineV).toFixed(1)}"/>
     <polyline class="trace ${breach ? 'breach' : ''}" points="${pts.join(' ')}"/>
@@ -1638,31 +1718,110 @@ function serverGauges(r, inst) {
   const vramBreach = t.vram > t.vramCeiling;
   const tickPct = 100; // ceiling tick at far right
   return `<div class="gauges">
-    <div class="gauge ${breachAxis ? 'breach' : 'ok'}">
+    <div class="gauge ${breachAxis ? 'breach' : 'ok'}" data-gauge="axis">
       <div class="gauge-h"><span class="gauge-k">${t.axis === 'tok_s' ? 'throughput' : esc(t.axis)}</span>
         <span class="tiny mono muted">baseline ≥ ${esc(t.baseline.value)} ${esc(t.baseline.unit)}</span></div>
       <div class="gauge-v mono">${esc(t.value)}<span class="unit">${esc(t.baseline.unit)}</span></div>
-      ${sparkline(t.history, t.baseline.value, true)}
-      <div class="gauge-sub"><span>${esc(t.baseline.model)}</span><span>${breachAxis ? 'BELOW baseline' : '+' + Math.round((t.value / t.baseline.value - 1) * 100) + '% vs bound'}</span></div>
+      <div class="spark-slot">${sparkline(t.history, t.baseline.value, true)}</div>
+      <div class="gauge-sub"><span>${esc(t.baseline.model)}</span><span class="gauge-delta">${breachAxis ? 'BELOW baseline' : '+' + Math.round((t.value / t.baseline.value - 1) * 100) + '% vs bound'}</span></div>
     </div>
-    <div class="gauge ${vramBreach ? 'breach' : 'ok'}">
+    <div class="gauge ${vramBreach ? 'breach' : 'ok'}" data-gauge="vram">
       <div class="gauge-h"><span class="gauge-k">VRAM</span><span class="tiny mono muted">ceiling ${esc(t.vramCeiling)} GB</span></div>
       <div class="gauge-v mono">${t.vram.toFixed(1)}<span class="unit">/ ${esc(t.vramCeiling)} GB</span></div>
-      <div class="meter" style="margin-top:14px"><div class="meter-fill ${vramBreach ? 'breach' : ''}" style="width:${vramPct}%"></div><div class="meter-tick" data-label="ceil" style="left:${tickPct}%"></div></div>
-      <div class="gauge-sub"><span>temp ${Math.round(t.temp)}°C</span><span>${Math.round(t.power)} W</span></div>
+      <div class="meter" role="meter" aria-label="VRAM usage in GB" aria-valuemin="0" aria-valuemax="${esc(t.vramCeiling)}" aria-valuenow="${t.vram.toFixed(1)}" style="margin-top:14px"><div class="meter-fill ${vramBreach ? 'breach' : ''}" style="width:${vramPct}%"></div><div class="meter-tick" data-label="ceil" style="left:${tickPct}%"></div></div>
+      <div class="gauge-sub"><span class="gauge-temp">temp ${Math.round(t.temp)}°C</span><span class="gauge-power">${Math.round(t.power)} W</span></div>
     </div>
   </div>`;
+}
+
+/* ---------- targeted live-tick DOM patchers ---------- */
+function patchCatalogStatus(r, inst) {
+  const cardEl = $(`#catalog .card[data-id="${selEsc(r.id)}"]`);
+  if (!cardEl) return false;
+  const running = !!(inst && inst.state !== 'idle');
+  if (cardEl.dataset) cardEl.dataset.running = String(running);
+  const top = cardEl.querySelector && cardEl.querySelector('.card-top');
+  if (!top) return false;
+  const html = statusPill(inst);
+  const existing = top.querySelector('.status-pill');
+  if (!html) { if (existing && existing.remove) existing.remove(); return true; }
+  const tmp = document.createElement('template');
+  tmp.innerHTML = html.trim();
+  const next = tmp.content.firstElementChild;
+  if (next) {
+    if (existing) existing.replaceWith(next);
+    else top.appendChild(next);
+  }
+  return true;
+}
+function patchStepProgress(r, inst) {
+  patchCatalogStatus(r, inst);
+  if (STATE.selectedId !== r.id) return true;
+  const listEl = $('#detail .steps');
+  if (!listEl) return false;
+  let patched = false;
+  for (let i = 0; i < (inst.steps || []).length; i++) {
+    const s = inst.steps[i];
+    if (!s.progress || s.status !== 'active') continue;
+    const stepEl = listEl.querySelector(`.step[data-step-idx="${i}"]`);
+    if (!stepEl) return false;
+    const meter = stepEl.querySelector('.step-progress .meter');
+    const fill = stepEl.querySelector('.step-progress .meter-fill');
+    const pctEl = stepEl.querySelector('.step-progress .step-pct');
+    if (!meter || !fill || !pctEl) return false;
+    const pct = Math.round((s._progress || 0) * 100);
+    meter.setAttribute('aria-valuenow', String(pct));
+    fill.style.width = `${pct}%`;
+    pctEl.textContent = `${pct}%`;
+    patched = true;
+  }
+  return patched;
+}
+function patchTelemetry(r, inst) {
+  patchCatalogStatus(r, inst);
+  if (STATE.selectedId !== r.id) return true;
+  const t = inst && inst.telemetry;
+  if (!t) return true;
+  const axisEl = $('#detail [data-gauge="axis"]');
+  const vramEl = $('#detail [data-gauge="vram"]');
+  if (!axisEl || !vramEl) return false;
+  const breachAxis = t.value < t.baseline.value;
+  axisEl.className = `gauge ${breachAxis ? 'breach' : 'ok'}`;
+  const axisVal = axisEl.querySelector('.gauge-v');
+  if (axisVal) axisVal.innerHTML = `${esc(t.value)}<span class="unit">${esc(t.baseline.unit)}</span>`;
+  const sparkSlot = axisEl.querySelector('.spark-slot');
+  if (sparkSlot) sparkSlot.innerHTML = sparkline(t.history, t.baseline.value, true);
+  const deltaEl = axisEl.querySelector('.gauge-delta');
+  if (deltaEl) deltaEl.textContent = breachAxis ? 'BELOW baseline' : '+' + Math.round((t.value / t.baseline.value - 1) * 100) + '% vs bound';
+
+  const vramPct = Math.min(100, (t.vram / t.vramCeiling) * 100);
+  const vramBreach = t.vram > t.vramCeiling;
+  vramEl.className = `gauge ${vramBreach ? 'breach' : 'ok'}`;
+  const vramVal = vramEl.querySelector('.gauge-v');
+  if (vramVal) vramVal.innerHTML = `${t.vram.toFixed(1)}<span class="unit">/ ${esc(t.vramCeiling)} GB</span>`;
+  const vramMeter = vramEl.querySelector('.meter');
+  if (vramMeter) vramMeter.setAttribute('aria-valuenow', t.vram.toFixed(1));
+  const vramFill = vramEl.querySelector('.meter-fill');
+  if (vramFill) {
+    vramFill.className = `meter-fill ${vramBreach ? 'breach' : ''}`;
+    vramFill.style.width = `${vramPct}%`;
+  }
+  const tempEl = vramEl.querySelector('.gauge-temp');
+  if (tempEl) tempEl.textContent = `temp ${Math.round(t.temp)}°C`;
+  const powerEl = vramEl.querySelector('.gauge-power');
+  if (powerEl) powerEl.textContent = `${Math.round(t.power)} W`;
+  return true;
 }
 
 /* ---------- steps ---------- */
 function stepsList(inst) {
   if (!inst.steps.length) return '';
-  return `<ul class="steps">${inst.steps.map(s => {
+  return `<ul class="steps">${inst.steps.map((s, i) => {
     // determinate progress for a progress:true step that is active (or completed)
     const showBar = s.progress && (s.status === 'active' || (s.status === 'ok' && s._progress != null));
     const pct = Math.round((s._progress || 0) * 100);
-    const bar = showBar ? `<div class="step-progress"><div class="meter"><div class="meter-fill" style="width:${pct}%"></div></div><span class="step-pct mono">${pct}%</span></div>` : '';
-    return `<li class="step" data-st="${esc(s.status)}">
+    const bar = showBar ? `<div class="step-progress"><div class="meter" role="progressbar" aria-label="${esc(s.label)} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="meter-fill" style="width:${pct}%"></div></div><span class="step-pct mono">${pct}%</span></div>` : '';
+    return `<li class="step" data-step-idx="${i}" data-st="${esc(s.status)}">
     <span class="step-ico">${s.status === 'ok' ? ICON.check : s.status === 'fail' ? ICON.x : ''}</span>
     <span class="step-body"><div class="step-label">${esc(s.label)}</div><div class="step-cmd mono">${esc(s.cmd)}</div>${bar}</span>
   </li>`; }).join('')}</ul>`;
@@ -1693,13 +1852,14 @@ function andonBanner(r, inst) {
   if (!inst || !inst.andon) return '';
   const a = inst.andon;
   const canRollback = inst.ledger.length > 0;
+  const dis = STATE.online ? '' : ' disabled';
   return `<div class="andon" role="alert" id="andon-focus" tabindex="-1">
     <div class="andon-top"><span class="andon-light"></span><span class="andon-title">${ICON.alert} Andon — line stopped</span></div>
     <div class="andon-contrast"><span class="exp">You expected ${esc(a.expected)} —</span> <span class="because">it halted because ${esc(a.because)}.</span>
       ${a.pin ? `<span class="pin mono">${esc(a.pin)}</span>` : ''}</div>
     <div class="andon-actions">
-      <button class="btn btn-danger needs-exec" data-act="${esc(a.recovery.event)}" data-id="${esc(r.id)}">${esc(a.recovery.label)}</button>
-      ${canRollback ? `<button class="btn btn-ghost needs-exec" data-act="rollback" data-id="${esc(r.id)}">Roll back ${inst.ledger.length} step${inst.ledger.length > 1 ? 's' : ''}</button>` : `<button class="btn btn-ghost" data-act="deselect">Dismiss</button>`}
+      <button class="btn btn-danger needs-exec" data-act="${esc(a.recovery.event)}" data-id="${esc(r.id)}"${dis}>${esc(a.recovery.label)}</button>
+      ${canRollback ? `<button class="btn btn-ghost needs-exec" data-act="rollback" data-id="${esc(r.id)}"${dis}>Roll back ${inst.ledger.length} step${inst.ledger.length > 1 ? 's' : ''}</button>` : `<button class="btn btn-ghost" data-act="deselect">Dismiss</button>`}
     </div>
   </div>`;
 }
@@ -1750,11 +1910,14 @@ function instrument(r, inst) {
   }
   if (r.kind === 'batch-producer' && (terminal || inst.telemetry?.bpw)) {
     const t = inst.telemetry || {};
+    const bpwCeil = t.bpwCeil || 4.6;
+    const bpwVal = t.bpw ?? r.baselines[0]?.value ?? 4.52;
+    const bpwPct = Math.min(100, Math.max(0, (Number(bpwVal) / bpwCeil) * 100));
     const wall = Math.round((inst.steps.reduce((a, s) => a + (s.dur || 0), 0)) / 1000 * 9.4);
     const written = inst.state === 'done';
     return `<div class="section"><h3 class="section-h">Producer output</h3>
       <div class="gauges" style="margin-bottom:14px">
-        <div class="gauge ok"><div class="gauge-h"><span class="gauge-k">bits / weight</span><span class="tiny mono muted">target ≤ ${t.bpwCeil || 4.6}</span></div><div class="gauge-v mono">${(t.bpw ?? r.baselines[0]?.value ?? '—')}<span class="unit">bpw</span></div><div class="meter mt12"><div class="meter-fill" style="width:${((t.bpw||4.52)/(t.bpwCeil||4.6))*100}%"></div><div class="meter-tick" data-label="ceil" style="left:100%"></div></div></div>
+        <div class="gauge ok"><div class="gauge-h"><span class="gauge-k">bits / weight</span><span class="tiny mono muted">target ≤ ${bpwCeil}</span></div><div class="gauge-v mono">${(t.bpw ?? r.baselines[0]?.value ?? '—')}<span class="unit">bpw</span></div><div class="meter mt12" role="meter" aria-label="Bits per weight" aria-valuemin="0" aria-valuemax="${esc(bpwCeil)}" aria-valuenow="${esc(bpwVal)}"><div class="meter-fill" style="width:${bpwPct}%"></div><div class="meter-tick" data-label="ceil" style="left:100%"></div></div></div>
         <div class="gauge"><div class="gauge-h"><span class="gauge-k">build wall-clock</span></div><div class="gauge-v mono">${wall}<span class="unit">s</span></div><div class="gauge-sub mt12"><span>golden: ${esc(r.golden.kind)}</span><span>${written ? 'PASS' : '—'}</span></div></div>
       </div>
       <div class="outfile ${written ? 'written' : ''}">${written ? ICON.check : ICON.dash}<span class="mono">${esc(r.outputPath)}</span>${written ? `<span class="hash mono">${esc(inst.fileHash || '')}</span>` : '<span class="hash">not written yet</span>'}</div>
@@ -1844,14 +2007,15 @@ function renderDetail(animate) {
 
   col.innerHTML = `<div class="detail ${animate ? 'anim' : ''}">
     <div class="detail-scroll">
+      <button type="button" class="btn btn-ghost detail-back" data-act="back-to-catalog">Back to catalog</button>
       <div class="dh-top">
         <div style="flex:1">
           <div class="row"><span class="kind-tag" data-kind="${esc(r.kind)}">${esc(km.label)}</span> ${statusPill(inst)}</div>
-          <div class="dh-title mt8">${esc(r.name)}</div>
+          <h2 class="dh-title mt8">${esc(r.name)}</h2>
           <div class="dh-sub">${esc(r.blurb)}</div>
         </div>
       </div>
-      <div class="dh-badges">${trustBadges(r)}</div>
+      <div class="dh-badges">${trustBadges(r, true)}</div>
       ${contradiction ? `<div class="lineage" style="background:var(--andon-dim);border-color:var(--andon);color:var(--ink)">${ICON.alert}<span>Verified <b>but won't resolve</b> — the claim is sound; the pinned artifact is gone. Re-resolve to use it.</span></div>` : ''}
       ${inst && inst.state === 'disconnected' ? `<div class="conn-lost" role="status">${ICON.plug}<span><b>Connection lost.</b> The executor disconnected while this was ${esc((inst._wasBusy || 'running').replace(/-/g,' '))}. The last reading is frozen — no gauges stream offline, and the run's outcome can't be confirmed. Reconnect the executor to start clean.</span></div>` : ''}
       ${inst && inst.lineage ? `<div class="lineage">${ICON.check}<span>${esc(inst.lineage.from)}</span><span class="arrow">→</span><span>${esc(inst.lineage.to)}</span></div>` : ''}
@@ -1892,6 +2056,7 @@ function renderChrome() {
   document.documentElement.dataset.theme = STATE.theme;
   $('#theme-ico').innerHTML = STATE.theme === 'dark' ? ICON.sun : ICON.moon;
   const ex = $('#exec'); ex.dataset.online = STATE.online;
+  ex.setAttribute('aria-pressed', String(!!STATE.online));
   ex.querySelector('.exec-label').textContent = STATE.online ? 'Executor connected' : 'Offline — read-only';
   $('#readonly-banner').hidden = STATE.online;
   // filter chip states
@@ -1900,32 +2065,71 @@ function renderChrome() {
 }
 
 /* ---------- modal ---------- */
+function closeModal(callback) {
+  const opener = modalOpener;
+  modalOpener = null;
+  STATE.modal = null;
+  renderModal();
+  if (typeof callback === 'function') callback();
+  if (!STATE.modal && opener && typeof opener.focus === 'function' && opener.isConnected !== false) {
+    try { opener.focus(); } catch (_) {}
+  }
+}
 function renderModal() {
   const host = $('#modal-host');
+  if (!host) return;
   const m = STATE.modal;
-  if (!m) { host.innerHTML = ''; return; }
+  if (!m) {
+    const existing = host.querySelector ? host.querySelector('dialog') : null;
+    if (existing && typeof existing.close === 'function' && existing.open) {
+      try { existing.close(); } catch (_) {}
+    }
+    host.innerHTML = '';
+    return;
+  }
+  if (!modalOpener && typeof document !== 'undefined' && document.activeElement && document.activeElement !== document.body) {
+    modalOpener = document.activeElement;
+  }
+  let cls = 'modal';
   let inner = '';
   if (m.type === 'gate') {
     const c = m.comp;
-    inner = `<div class="modal modal-gate" role="alertdialog" aria-labelledby="m-h" aria-describedby="m-d">
-      <div class="modal-h" id="m-h"><span class="warn-ico">${ICON.alert}</span> Human gate required</div>
+    cls = 'modal modal-gate';
+    inner = `<div class="modal-inner">
+      <h2 class="modal-h" id="m-h"><span class="warn-ico">${ICON.alert}</span> Human gate required</h2>
       <p id="m-d" class="muted mt8" style="font-size:13.5px">This step can’t be scoped to engine-room alone. Approve the blast radius before it runs.</p>
       <div class="blast"><span class="blast-k">Blast radius</span>${esc(c.blastRadius)}</div>
       <div class="comp-row"><div class="comp-top"><span class="comp-label">${esc(c.label)}</span><span class="comp-gate">human-gated</span></div><div class="comp-cmd mono">$ ${esc(c.cmd)}</div><div class="comp-post">undo post-state: <b>${esc(c.postState)}</b></div></div>
-      <div class="modal-actions"><button class="btn btn-ghost" data-act="gate-cancel">Cancel</button><button class="btn btn-warn" data-act="gate-approve" autofocus>Approve — I own this</button></div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="gate-cancel">Cancel</button><button type="button" class="btn btn-warn" data-act="gate-approve" autofocus>Approve — I own this</button></div>
     </div>`;
   } else if (m.type === 'stop') {
     const r = recipeById(m.recipeId); const inst = Object.hasOwn(STATE.instances, m.recipeId) ? STATE.instances[m.recipeId] : null;
-    inner = `<div class="modal modal-danger" role="alertdialog" aria-labelledby="m-h" aria-describedby="m-d">
-      <div class="modal-h" id="m-h"><span class="danger-ico">${ICON.alert}</span> Stop ${esc(r.name)}?</div>
+    cls = 'modal modal-danger';
+    inner = `<div class="modal-inner">
+      <h2 class="modal-h" id="m-h"><span class="danger-ico">${ICON.alert}</span> Stop ${esc(r.name)}?</h2>
       <p id="m-d" class="muted mt8" style="font-size:13.5px">Identity-verified so you don’t stop the wrong thing:</p>
       <div class="comp-row"><div class="comp-cmd mono">$ er stop --pid ${esc(inst.pid)} --port ${esc(r.port)}</div><div class="comp-post"><b>Stops engine-room’s server on :${esc(r.port)} (pid ${esc(inst.pid)})</b> — not any other ${esc(r.name.split(' ')[0])} you’re running.</div></div>
       <p class="tiny muted">Then compensators run newest-first: per-instance shim removed, PATH restored (your global PATH was never touched).</p>
-      <div class="modal-actions"><button class="btn btn-ghost" data-act="stop-cancel">Keep running</button><button class="btn btn-danger" data-act="stop-confirm" autofocus>Stop &amp; tear down</button></div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="stop-cancel">Keep running</button><button type="button" class="btn btn-danger" data-act="stop-confirm" autofocus>Stop &amp; tear down</button></div>
     </div>`;
   }
-  host.innerHTML = `<div class="modal-scrim" data-act="scrim">${inner}</div>`;
-  const f = host.querySelector('[autofocus]'); if (f) f.focus();
+  host.innerHTML = `<dialog class="${cls}" role="alertdialog" aria-modal="true" aria-labelledby="m-h" aria-describedby="m-d" data-act="scrim">${inner}</dialog>`;
+  const dlg = host.querySelector ? host.querySelector('dialog') : null;
+  if (dlg) {
+    if (typeof dlg.showModal === 'function') {
+      try { if (!dlg.open) dlg.showModal(); } catch (_) { if (dlg.setAttribute) dlg.setAttribute('open', ''); }
+    } else if (typeof dlg.setAttribute === 'function') {
+      dlg.setAttribute('open', '');
+    }
+    if (typeof dlg.addEventListener === 'function') {
+      dlg.addEventListener('cancel', (ev) => {
+        ev.preventDefault();
+        closeModal(STATE.modal && STATE.modal.onCancel);
+      });
+    }
+    const f = dlg.querySelector ? dlg.querySelector('[autofocus]') : null;
+    if (f && typeof f.focus === 'function') f.focus();
+  }
 }
 
 /* ---------- toasts ---------- */
@@ -1964,6 +2168,13 @@ document.addEventListener('click', (e) => {
   const act = t.dataset.act, id = t.dataset.id, r = id && recipeById(id);
   switch (act) {
     case 'select': selectRecipe(id); break;
+    case 'back-to-catalog': {
+      const main = $('#main');
+      if (main) main.classList.remove('detail-open');
+      const cardEl = STATE.selectedId ? $(`.card[data-id="${selEsc(STATE.selectedId)}"]`) : $('#catalog .card');
+      if (cardEl && typeof cardEl.focus === 'function') cardEl.focus();
+      break;
+    }
     case 'deselect': { const inst = Object.hasOwn(STATE.instances, STATE.selectedId) ? STATE.instances[STATE.selectedId] : null; if (inst) inst.andon = null; renderDetail(false); break; }
     case 'preflight': SIM.preflight(r); break;
     case 'run': SIM.run(r); break;
@@ -1973,11 +2184,11 @@ document.addEventListener('click', (e) => {
     case 'teardown': SIM.beginTeardown(r); break;
     case 'drift': SIM.driftDetected(r); break;
     case 'reProbe': SIM.reProbe(r); break;
-    case 'gate-approve': STATE.modal && STATE.modal.onApprove(); break;
-    case 'gate-cancel': STATE.modal && STATE.modal.onCancel(); break;
-    case 'stop-confirm': STATE.modal && STATE.modal.onConfirm(); break;
-    case 'stop-cancel': STATE.modal = null; renderModal(); break;
-    case 'scrim': if (e.target === t) { if (STATE.modal?.onCancel) STATE.modal.onCancel(); else { STATE.modal = null; renderModal(); } } break;
+    case 'gate-approve': { const cb = STATE.modal && STATE.modal.onApprove; closeModal(cb); break; }
+    case 'gate-cancel': { const cb = STATE.modal && STATE.modal.onCancel; closeModal(cb); break; }
+    case 'stop-confirm': { const cb = STATE.modal && STATE.modal.onConfirm; closeModal(cb); break; }
+    case 'stop-cancel': closeModal(); break;
+    case 'scrim': if (e.target === t) { closeModal(STATE.modal && STATE.modal.onCancel); } break;
     case 'toggle-theme': STATE.theme = STATE.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('er-theme', STATE.theme); renderChrome(); break;
     case 'toggle-exec':
       STATE.online = !STATE.online;
@@ -1985,10 +2196,11 @@ document.addEventListener('click', (e) => {
       // so gauges stop streaming; going online clears the frozen 'disconnected' limbo.
       if (STATE.online) SIM.goOnline(); else SIM.goOffline();
       render();
+      announce(STATE.online ? 'Executor connected — running enabled.' : 'Executor offline — read-only mode.');
       break;
-    case 'filter-kind': STATE.filters.kind = STATE.filters.kind === t.dataset.filterKind ? null : t.dataset.filterKind; renderChrome(); renderCatalog(); break;
-    case 'filter-flag': STATE.filters[t.dataset.filterFlag] = !STATE.filters[t.dataset.filterFlag]; renderChrome(); renderCatalog(); break;
-    case 'clear-filters': STATE.filters = { q: '', kind: null, verified: false, resolvable: false, commercial: false }; { const sb = $('#search'); if (sb) sb.value = ''; } renderChrome(); renderCatalog(); break;
+    case 'filter-kind': STATE.filters.kind = STATE.filters.kind === t.dataset.filterKind ? null : t.dataset.filterKind; renderChrome(); renderCatalog(); announceFilterCount(); break;
+    case 'filter-flag': STATE.filters[t.dataset.filterFlag] = !STATE.filters[t.dataset.filterFlag]; renderChrome(); renderCatalog(); announceFilterCount(); break;
+    case 'clear-filters': STATE.filters = { q: '', kind: null, verified: false, resolvable: false, commercial: false }; { const sb = $('#search'); if (sb) sb.value = ''; } renderChrome(); renderCatalog(); announceFilterCount(); break;
     case 'retry-catalog': loadCatalog(); break;
   }
 });
@@ -2013,13 +2225,26 @@ document.addEventListener('input', (e) => {
 document.addEventListener('input', (e) => {
   const s = e.target.closest('#search'); if (!s) return;
   STATE.filters.q = s.value; renderCatalog();
+  announceFilterCount(250);
   // keep focus in the search box after re-render
   const ns = $('#search'); if (ns && ns !== s) { ns.focus(); ns.value = s.value; }
 });
 
-// keyboard: Esc closes modal; arrows move catalog selection
+// keyboard: Esc closes modal or dismisses active tooltip without blurring; arrows move catalog selection
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && STATE.modal) { e.preventDefault(); if (STATE.modal.onCancel) STATE.modal.onCancel(); else { STATE.modal = null; renderModal(); } return; }
+  if (e.key === 'Escape' && STATE.modal) { e.preventDefault(); closeModal(STATE.modal.onCancel); return; }
+  if (e.key === 'Escape') {
+    const tipHost = (e.target && e.target.closest && e.target.closest('.badge, .has-tip'))
+      || (document.activeElement && document.activeElement.closest && document.activeElement.closest('.badge, .has-tip'));
+    const hovered = document.querySelectorAll ? [...document.querySelectorAll('.badge:hover, .has-tip:hover')] : [];
+    const targets = new Set(hovered);
+    if (tipHost) targets.add(tipHost);
+    if (targets.size) {
+      targets.forEach(el => el.setAttribute('data-tip-dismissed', 'true'));
+      e.preventDefault();
+      return;
+    }
+  }
   if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.closest('#catalog')) {
     const list = filtered(); if (!list.length) return;
     e.preventDefault();
@@ -2028,12 +2253,17 @@ document.addEventListener('keydown', (e) => {
     selectRecipe(list[idx].id);
     requestAnimationFrame(() => $(`.card[data-id="${selEsc(list[idx].id)}"]`)?.focus());
   }
-  // simple focus trap inside modal
-  if (e.key === 'Tab' && STATE.modal) {
-    const f = [...document.querySelectorAll('.modal button')]; if (!f.length) return;
-    const first = f[0], last = f[f.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+document.addEventListener('pointerout', (e) => {
+  const tipHost = e.target && e.target.closest && e.target.closest('[data-tip-dismissed="true"]');
+  if (tipHost && (!e.relatedTarget || !tipHost.contains(e.relatedTarget))) {
+    tipHost.removeAttribute('data-tip-dismissed');
+  }
+});
+document.addEventListener('focusout', (e) => {
+  const tipHost = e.target && e.target.closest && e.target.closest('[data-tip-dismissed="true"]');
+  if (tipHost && (!e.relatedTarget || !tipHost.contains(e.relatedTarget))) {
+    tipHost.removeAttribute('data-tip-dismissed');
   }
 });
 
