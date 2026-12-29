@@ -43,35 +43,72 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 1,
       "assigned": 0,
-      "changed": 10,
+      "changed": 34,
       "moved": 0,
-      "parts": 4,
+      "parts": 8,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "door",
+        "sentence": "CI now also runs tests/test_a11y_static.mjs.",
+        "subjects": [
+          ".github/workflows/ci.yml",
+          "tests/test_a11y_static.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "npm/npm/dist is now written by .github/workflows/release.yml.",
+        "subjects": [
+          "npm/npm/dist",
+          ".github/workflows/release.yml"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "app/index.html is now read by tests/test_ui_fuzz.js.",
+        "subjects": [
+          "app/index.html",
+          "tests/test_ui_fuzz.js"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "package.json is now read by tests/test_a11y_static.mjs.",
+        "subjects": [
+          "package.json",
+          "tests/test_a11y_static.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 2 more new writers and readers of places.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-08; 10 files changed content.",
+        "sentence": "1 file added and 34 changed content, across 8 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "8563ffb95272419a95029d4a88155717f9deca16",
-      "generatedAt": "2026-12-08T16:11:30.473Z"
+      "commit": "8d0a39a84a72ef9942a7aa129a143fa1f7f7feef",
+      "generatedAt": "2026-12-09T03:39:30.853Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [],
   "changesTogetherNote": [
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "8d0a39a84a72ef9942a7aa129a143fa1f7f7feef",
+  "commit": "a339591d95b6d7e246c58590adbff8fb5f0e5500",
   "defaultBranch": "main",
-  "derived": "9 parts, in Python (14 files), JavaScript (8 files), CSS (3 files), HTML (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 6 doors; the busiest is CI, which reaches 4 parts. It publishes @mcptoolshop/engine-room to npm. It deploys a site to GitHub Pages. People run engine-room and er.",
+  "derived": "9 parts, in Python (14 files), JavaScript (9 files), CSS (3 files), HTML (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 6 doors; the busiest is CI, which reaches 4 parts. It publishes @mcptoolshop/engine-room to npm. It deploys a site to GitHub Pages. People run engine-room and er.",
   "doors": [
     {
       "checks": [
@@ -104,17 +141,18 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 6
+          "files": 7
         }
       ],
       "runs": [
         "executor/cli.py",
+        "tests/test_a11y_static.mjs",
         "tests/test_ui_fuzz.js",
         "verify.py",
         "tests/"
       ],
-      "runsCount": 4,
-      "runsMore": 6,
+      "runsCount": 5,
+      "runsMore": 8,
       "sends": [],
       "stages": [],
       "triggers": [
@@ -176,13 +214,14 @@
       "runsCount": 0,
       "runsMore": 0,
       "sends": [
-        "publishes @mcptoolshop/engine-room to npm, creates a GitHub release, and uploads dist/* to the release, on a tag push"
+        "publishes @mcptoolshop/engine-room to npm, creates a GitHub release, and uploads dist/* and files named at run time to the release, on a tag push"
       ],
       "stages": [],
       "triggers": [
         "when a tag matching `v*` is pushed",
         "or by hand"
-      ]
+      ],
+      "untracked": "npm/npm/dist, which is not tracked"
     },
     {
       "checks": [],
@@ -285,11 +324,12 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-09T03:39:30.853Z",
+  "generatedAt": "2026-12-29T21:05:42.878Z",
   "limits": [
     "1 import could not be resolved: `verify.py` imports a path built at run time.",
     "2 writes use paths built at run time and are not named here.",
-    "13 writes and 5 reads go to a path their caller passes, not to this repository.",
+    "1 write goes to places this repository does not track, so it is not listed as generated.",
+    "14 writes and 5 reads go to a path their caller passes, not to this repository.",
     "1 command is built at run time and not followed.",
     "Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions."
   ],
@@ -318,7 +358,7 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 6,
+  "testFiles": 7,
   "testedBy": {
     "app": 0,
     "executor": 4,
