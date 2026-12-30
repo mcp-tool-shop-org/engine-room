@@ -1,13 +1,26 @@
 {
   "name": "@mcptoolshop/engine-room",
-  "version": "1.0.3",
-  "description": "Recipe-driven provisioner for local AI engines — the er CLI. npx discovery wrapper for the stdlib-only Python tool.",
+  "version": "1.0.4",
+  "description": "Recipe-driven provisioner for local AI engines \u2014 the er CLI. npx discovery wrapper for the stdlib-only Python tool.",
   "type": "module",
   "bin": {
     "engine-room": "bin/engine-room.mjs"
   },
-  "files": ["bin", "README.md"],
-  "keywords": ["local-ai", "llm", "gpu", "provisioner", "cli", "llama-cpp", "recipe", "executor", "blackwell"],
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "keywords": [
+    "local-ai",
+    "llm",
+    "gpu",
+    "provisioner",
+    "cli",
+    "llama-cpp",
+    "recipe",
+    "executor",
+    "blackwell"
+  ],
   "license": "MIT",
   "author": "mcp-tool-shop <64996768+mcp-tool-shop@users.noreply.github.com>",
   "repository": {
