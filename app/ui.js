@@ -21,6 +21,53 @@ function filtersActive() {
 
 let srTimer = null;
 let modalOpener = null;
+let modalOpenerDesc = null;
+
+function safeStorageGet(key, fallback = null) {
+  try {
+    if (typeof localStorage === 'undefined') return fallback;
+    const val = localStorage.getItem(key);
+    return val === null ? fallback : val;
+  } catch (_) {
+    return fallback;
+  }
+}
+function safeStorageSet(key, val) {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, val);
+  } catch (_) {}
+}
+
+function captureFocusDescriptor(el) {
+  if (!el || (typeof document !== 'undefined' && el === document.body)) return null;
+  const desc = { selector: null, selStart: null, selEnd: null };
+  if (el.id) {
+    desc.selector = `#${selEsc(el.id)}`;
+  } else if (el.dataset && el.dataset.act) {
+    let sel = `[data-act="${selEsc(el.dataset.act)}"]`;
+    if (el.dataset.id) sel += `[data-id="${selEsc(el.dataset.id)}"]`;
+    if (el.dataset.key) sel += `[data-key="${selEsc(el.dataset.key)}"]`;
+    desc.selector = sel;
+  }
+  if (typeof el.selectionStart === 'number') desc.selStart = el.selectionStart;
+  if (typeof el.selectionEnd === 'number') desc.selEnd = el.selectionEnd;
+  return desc.selector ? desc : null;
+}
+
+function restoreFocusDescriptor(desc) {
+  if (!desc || !desc.selector || typeof document === 'undefined' || !document.querySelector) return false;
+  const target = document.querySelector(desc.selector);
+  if (!target || typeof target.focus !== 'function') return false;
+  try {
+    target.focus();
+    if (desc.selStart != null && typeof target.setSelectionRange === 'function') {
+      target.setSelectionRange(desc.selStart, desc.selEnd ?? desc.selStart);
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 
 function announce(msg, debounceMs = 0) {
   if (srTimer) { clearTimeout(srTimer); srTimer = null; }
@@ -111,32 +158,49 @@ function card(r, tabStopId) {
 }
 function renderCatalog() {
   const wrap = $('#catalog');
+  if (!wrap) return;
+  const stateEl = $('#catalog-state');
+  const showState = (html) => {
+    if (stateEl) {
+      wrap.innerHTML = '';
+      wrap.hidden = true;
+      stateEl.innerHTML = html;
+      stateEl.hidden = false;
+    } else {
+      wrap.innerHTML = html;
+    }
+  };
   // load FAILED: the catalog GET never arrived — show an error + Retry, never a
   // permanent skeleton. (realizes the brief's offline/read-only failure path)
   if (catalogError) {
-    wrap.innerHTML = `<div class="empty-state empty-error" role="alert">${ICON.alert}
+    showState(`<div class="empty-state empty-error" role="alert">${ICON.alert}
       <div style="font-weight:600;color:var(--ink)">Couldn't load the catalog</div>
       <div class="tiny">The recipe catalog request failed — the executor may be offline. Recipes, baselines, and trust signals all come from this GET.</div>
-      <button class="btn btn-cyan mt12" data-act="retry-catalog">${ICON.plug} Retry</button></div>`;
+      <button class="btn btn-cyan mt12" data-act="retry-catalog">${ICON.plug} Retry</button></div>`);
     return;
   }
   if (booting) {
-    wrap.innerHTML = Array.from({ length: 4 }).map(() =>
-      `<div class="card" aria-hidden="true"><div class="skeleton" style="height:14px;width:60%"></div><div class="skeleton" style="height:12px;width:90%"></div><div class="skeleton" style="height:22px;width:50%"></div></div>`).join('');
+    showState(Array.from({ length: 4 }).map(() =>
+      `<div class="card" aria-hidden="true"><div class="skeleton" style="height:14px;width:60%"></div><div class="skeleton" style="height:12px;width:90%"></div><div class="skeleton" style="height:22px;width:50%"></div></div>`).join(''));
     return;
   }
   const list = filtered();
   if (!list.length) {
     // distinguish "your filter hid everything" from "the catalog is genuinely empty"
     if (filtersActive()) {
-      wrap.innerHTML = `<div class="empty-state">${ICON.empty}<div style="font-weight:600;color:var(--ink-dim)">No recipes match</div><div class="tiny">Clear a filter to widen the catalog.</div>
-        <button class="btn btn-ghost mt12" data-act="clear-filters">Clear all filters</button></div>`;
+      showState(`<div class="empty-state">${ICON.empty}<div style="font-weight:600;color:var(--ink-dim)">No recipes match</div><div class="tiny">Clear a filter to widen the catalog.</div>
+        <button class="btn btn-ghost mt12" data-act="clear-filters">Clear all filters</button></div>`);
     } else {
-      wrap.innerHTML = `<div class="empty-state empty-error" role="alert">${ICON.alert}<div style="font-weight:600;color:var(--ink)">No recipes available</div>
+      showState(`<div class="empty-state empty-error" role="alert">${ICON.alert}<div style="font-weight:600;color:var(--ink)">No recipes available</div>
         <div class="tiny">The catalog loaded but is empty — no recipes were returned. This is unusual; re-fetching may help.</div>
-        <button class="btn btn-cyan mt12" data-act="retry-catalog">${ICON.plug} Retry</button></div>`;
+        <button class="btn btn-cyan mt12" data-act="retry-catalog">${ICON.plug} Retry</button></div>`);
     }
     return;
+  }
+  if (stateEl) {
+    stateEl.innerHTML = '';
+    stateEl.hidden = true;
+    wrap.hidden = false;
   }
   // the single roving tab stop: the selected option if it's visible, else the
   // first visible card. Guarantees exactly one tabindex=0 option in the listbox.
@@ -161,19 +225,32 @@ function sparkline(history, baselineV, breachLow) {
     <polyline class="trace ${breach ? 'breach' : ''}" points="${pts.join(' ')}"/>
   </svg>`;
 }
+function formatAxisDelta(value, baseVal, breachAxis) {
+  if (breachAxis) return 'BELOW baseline';
+  const v = Number(value), b = Number(baseVal);
+  if (!Number.isFinite(v) || !Number.isFinite(b) || b <= 0) return 'vs bound —';
+  return '+' + Math.round((v / b - 1) * 100) + '% vs bound';
+}
+function safeRatioPct(num, den) {
+  const n = Number(num), d = Number(den);
+  if (!Number.isFinite(n) || !Number.isFinite(d) || d <= 0) return 0;
+  return Math.min(100, Math.max(0, (n / d) * 100));
+}
 function serverGauges(r, inst) {
   const t = inst.telemetry; if (!t) return '';
-  const breachAxis = t.value < t.baseline.value;
-  const vramPct = Math.min(100, (t.vram / t.vramCeiling) * 100);
-  const vramBreach = t.vram > t.vramCeiling;
+  const baseVal = Number(t.baseline && t.baseline.value);
+  const breachAxis = Number.isFinite(baseVal) && baseVal > 0 && t.value < baseVal;
+  const vramPct = safeRatioPct(t.vram, t.vramCeiling);
+  const vramBreach = Number.isFinite(t.vramCeiling) && t.vramCeiling > 0 && t.vram > t.vramCeiling;
   const tickPct = 100; // ceiling tick at far right
+  const deltaTxt = formatAxisDelta(t.value, t.baseline && t.baseline.value, breachAxis);
   return `<div class="gauges">
     <div class="gauge ${breachAxis ? 'breach' : 'ok'}" data-gauge="axis">
       <div class="gauge-h"><span class="gauge-k">${t.axis === 'tok_s' ? 'throughput' : esc(t.axis)}</span>
         <span class="tiny mono muted">baseline ≥ ${esc(t.baseline.value)} ${esc(t.baseline.unit)}</span></div>
       <div class="gauge-v mono">${esc(t.value)}<span class="unit">${esc(t.baseline.unit)}</span></div>
       <div class="spark-slot">${sparkline(t.history, t.baseline.value, true)}</div>
-      <div class="gauge-sub"><span>${esc(t.baseline.model)}</span><span class="gauge-delta">${breachAxis ? 'BELOW baseline' : '+' + Math.round((t.value / t.baseline.value - 1) * 100) + '% vs bound'}</span></div>
+      <div class="gauge-sub"><span>${esc(t.baseline.model)}</span><span class="gauge-delta">${esc(deltaTxt)}</span></div>
     </div>
     <div class="gauge ${vramBreach ? 'breach' : 'ok'}" data-gauge="vram">
       <div class="gauge-h"><span class="gauge-k">VRAM</span><span class="tiny mono muted">ceiling ${esc(t.vramCeiling)} GB</span></div>
@@ -235,17 +312,18 @@ function patchTelemetry(r, inst) {
   const axisEl = $('#detail [data-gauge="axis"]');
   const vramEl = $('#detail [data-gauge="vram"]');
   if (!axisEl || !vramEl) return false;
-  const breachAxis = t.value < t.baseline.value;
+  const baseVal = Number(t.baseline && t.baseline.value);
+  const breachAxis = Number.isFinite(baseVal) && baseVal > 0 && t.value < baseVal;
   axisEl.className = `gauge ${breachAxis ? 'breach' : 'ok'}`;
   const axisVal = axisEl.querySelector('.gauge-v');
   if (axisVal) axisVal.innerHTML = `${esc(t.value)}<span class="unit">${esc(t.baseline.unit)}</span>`;
   const sparkSlot = axisEl.querySelector('.spark-slot');
   if (sparkSlot) sparkSlot.innerHTML = sparkline(t.history, t.baseline.value, true);
   const deltaEl = axisEl.querySelector('.gauge-delta');
-  if (deltaEl) deltaEl.textContent = breachAxis ? 'BELOW baseline' : '+' + Math.round((t.value / t.baseline.value - 1) * 100) + '% vs bound';
+  if (deltaEl) deltaEl.textContent = formatAxisDelta(t.value, t.baseline && t.baseline.value, breachAxis);
 
-  const vramPct = Math.min(100, (t.vram / t.vramCeiling) * 100);
-  const vramBreach = t.vram > t.vramCeiling;
+  const vramPct = safeRatioPct(t.vram, t.vramCeiling);
+  const vramBreach = Number.isFinite(t.vramCeiling) && t.vramCeiling > 0 && t.vram > t.vramCeiling;
   vramEl.className = `gauge ${vramBreach ? 'breach' : 'ok'}`;
   const vramVal = vramEl.querySelector('.gauge-v');
   if (vramVal) vramVal.innerHTML = `${t.vram.toFixed(1)}<span class="unit">/ ${esc(t.vramCeiling)} GB</span>`;
@@ -260,6 +338,46 @@ function patchTelemetry(r, inst) {
   if (tempEl) tempEl.textContent = `temp ${Math.round(t.temp)}°C`;
   const powerEl = vramEl.querySelector('.gauge-power');
   if (powerEl) powerEl.textContent = `${Math.round(t.power)} W`;
+  return true;
+}
+
+function stepsSectionHtml(inst) {
+  if (!inst || !inst.steps.length) return '';
+  return `<div class="section"><h3 class="section-h">${cap((inst.phase && BUSY.has(inst.state)) ? inst.state.replace(/-/g, ' ') : 'Progress')}</h3><div class="panel-box">${stepsList(inst)}</div></div>`;
+}
+
+function ledgerSectionHtml(r, inst, teardownActive) {
+  return `<div class="section"><h3 class="section-h">${teardownActive ? cap(inst.state.replace(/-/g, ' ')) + ' — newest first' : 'Compensators — named undo + honest post-state'}</h3>
+        <div class="panel-box">${inst ? ledgerRows(inst, teardownActive) : `<div class="ledger">${r.compensators.map(c => `<div class="comp-row"><div class="comp-top"><span class="comp-label">${esc(c.label)}</span>${c.human_gated ? '<span class="comp-gate">human-gated</span>' : ''}</div><div class="comp-cmd mono">$ ${esc(c.cmd)}</div><div class="comp-post">post-state: <b>${esc(c.postState)}</b></div></div>`).join('')}</div>`}</div></div>`;
+}
+
+function patchWorkflow(r, inst) {
+  patchCatalogStatus(r, inst);
+  if (STATE.selectedId !== r.id) return true;
+  const detailRoot = $(`#detail .detail[data-recipe-id="${selEsc(r.id)}"]`);
+  if (!detailRoot || !detailRoot.querySelector) return false;
+  const statusSlot = detailRoot.querySelector('[data-slot="status"]');
+  const stepsSlot = detailRoot.querySelector('[data-slot="steps"]');
+  const andonSlot = detailRoot.querySelector('[data-slot="andon"]');
+  const instSlot = detailRoot.querySelector('[data-slot="instrument"]');
+  const ledgerSlot = detailRoot.querySelector('[data-slot="ledger"]');
+  if (!statusSlot || !stepsSlot || !andonSlot || !instSlot || !ledgerSlot) return false;
+
+  const activeBefore = typeof document !== 'undefined' ? document.activeElement : null;
+  const focusDesc = captureFocusDescriptor(activeBefore);
+  const teardownActive = !!(inst && (inst.state === 'tearing-down' || inst.state === 'rolling-back'));
+
+  const setIfChanged = (el, html) => { if (el.innerHTML !== html) el.innerHTML = html; };
+  setIfChanged(statusSlot, statusPill(inst));
+  updateActionRow(r, inst);
+  setIfChanged(stepsSlot, stepsSectionHtml(inst));
+  setIfChanged(andonSlot, andonBanner(r, inst));
+  setIfChanged(instSlot, instrument(r, inst));
+  setIfChanged(ledgerSlot, ledgerSectionHtml(r, inst, teardownActive));
+
+  if (!STATE.modal && activeBefore && activeBefore !== document.body && activeBefore.isConnected === false) {
+    restoreFocusDescriptor(focusDesc);
+  }
   return true;
 }
 
@@ -320,14 +438,18 @@ function configForm(r) {
   return `<div class="form-grid">${r.params.map(p => {
     const locked = p.locked;
     const id = `f-${esc(r.id)}-${esc(p.key)}`;
+    const helpId = locked && p.help ? `tip-${esc(r.id)}-${esc(p.key)}` : '';
     let control;
     if (p.options) {
       control = `<select id="${id}" data-act="param" data-id="${esc(r.id)}" data-key="${esc(p.key)}" ${locked ? 'disabled' : ''}>${p.options.map(o => `<option ${String(o) === String(d[p.key]) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     } else {
       control = `<input id="${id}" value="${esc(d[p.key])}" data-act="param" data-id="${esc(r.id)}" data-key="${esc(p.key)}" ${locked ? 'readonly' : ''} ${typeof p.value === 'number' ? 'inputmode="numeric"' : ''}>`;
     }
+    const lockBtn = locked
+      ? `<button type="button" class="lock has-tip" aria-label="${esc(p.label)} locked"${helpId ? ` aria-describedby="${helpId}"` : ''}>locked${p.help ? `<span class="tip" id="${helpId}" role="tooltip"><span class="tip-k">default-tier</span><br>${esc(p.help)}</span>` : ''}</button>`
+      : '';
     return `<div class="field" data-locked="${locked}">
-      <label for="${id}">${esc(p.label)} ${locked ? '<span class="lock has-tip" tabindex="0">locked'+(p.help?`<span class="tip"><span class="tip-k">default-tier</span><br>${esc(p.help)}</span>`:'')+'</span>' : ''}</label>
+      <div class="field-head"><label for="${id}">${esc(p.label)}</label>${lockBtn}</div>
       ${control}
     </div>`;
   }).join('')}</div>`;
@@ -355,19 +477,24 @@ function instrument(r, inst) {
   }
   if (r.kind === 'modifier' && inst.telemetry?.delta) {
     return `<div class="section"><h3 class="section-h">Measured delta vs unmodified ${esc(r.target)}</h3>
-      <div class="delta-wrap">${inst.telemetry.delta.map(dd => `<div class="delta-card"><div class="delta-res">@ ${esc(dd.at)}</div><div class="delta-val">+${dd.pct}%</div><div class="delta-bar"><span style="width:${Math.min(100, dd.pct * 3)}%"></span></div></div>`).join('')}</div>
+      <div class="delta-wrap">${inst.telemetry.delta.map(dd => {
+        const pctNum = Number(dd.pct);
+        const barW = Number.isFinite(pctNum) ? Math.min(100, Math.max(0, pctNum * 3)) : 0;
+        return `<div class="delta-card"><div class="delta-res">@ ${esc(dd.at)}</div><div class="delta-val">+${esc(dd.pct)}%</div><div class="delta-bar"><span style="width:${barW}%"></span></div></div>`;
+      }).join('')}</div>
       <div class="tiny muted mt12">No port, no server, no self-baseline — a modifier is judged purely by its delta against the base.</div></div>`;
   }
   if (r.kind === 'batch-producer' && (terminal || inst.telemetry?.bpw)) {
     const t = inst.telemetry || {};
     const bpwCeil = t.bpwCeil || 4.6;
     const bpwVal = t.bpw ?? r.baselines[0]?.value ?? 4.52;
-    const bpwPct = Math.min(100, Math.max(0, (Number(bpwVal) / bpwCeil) * 100));
+    const bpwDisplay = t.bpw ?? r.baselines[0]?.value ?? '—';
+    const bpwPct = safeRatioPct(bpwVal, bpwCeil);
     const wall = Math.round((inst.steps.reduce((a, s) => a + (s.dur || 0), 0)) / 1000 * 9.4);
     const written = inst.state === 'done';
     return `<div class="section"><h3 class="section-h">Producer output</h3>
       <div class="gauges" style="margin-bottom:14px">
-        <div class="gauge ok"><div class="gauge-h"><span class="gauge-k">bits / weight</span><span class="tiny mono muted">target ≤ ${bpwCeil}</span></div><div class="gauge-v mono">${(t.bpw ?? r.baselines[0]?.value ?? '—')}<span class="unit">bpw</span></div><div class="meter mt12" role="meter" aria-label="Bits per weight" aria-valuemin="0" aria-valuemax="${esc(bpwCeil)}" aria-valuenow="${esc(bpwVal)}"><div class="meter-fill" style="width:${bpwPct}%"></div><div class="meter-tick" data-label="ceil" style="left:100%"></div></div></div>
+        <div class="gauge ok"><div class="gauge-h"><span class="gauge-k">bits / weight</span><span class="tiny mono muted">target ≤ ${esc(bpwCeil)}</span></div><div class="gauge-v mono">${esc(bpwDisplay)}<span class="unit">bpw</span></div><div class="meter mt12" role="meter" aria-label="Bits per weight" aria-valuemin="0" aria-valuemax="${esc(bpwCeil)}" aria-valuenow="${esc(bpwVal)}"><div class="meter-fill" style="width:${bpwPct}%"></div><div class="meter-tick" data-label="ceil" style="left:100%"></div></div></div>
         <div class="gauge"><div class="gauge-h"><span class="gauge-k">build wall-clock</span></div><div class="gauge-v mono">${wall}<span class="unit">s</span></div><div class="gauge-sub mt12"><span>golden: ${esc(r.golden.kind)}</span><span>${written ? 'PASS' : '—'}</span></div></div>
       </div>
       <div class="outfile ${written ? 'written' : ''}">${written ? ICON.check : ICON.dash}<span class="mono">${esc(r.outputPath)}</span>${written ? `<span class="hash mono">${esc(inst.fileHash || '')}</span>` : '<span class="hash">not written yet</span>'}</div>
@@ -455,12 +582,12 @@ function renderDetail(animate) {
   const contradiction = r.trust.verified && r.trust.resolvable === 'no';
   const teardownActive = inst && (inst.state === 'tearing-down' || inst.state === 'rolling-back');
 
-  col.innerHTML = `<div class="detail ${animate ? 'anim' : ''}">
+  col.innerHTML = `<div class="detail ${animate ? 'anim' : ''}" data-recipe-id="${esc(r.id)}">
     <div class="detail-scroll">
       <button type="button" class="btn btn-ghost detail-back" data-act="back-to-catalog">Back to catalog</button>
       <div class="dh-top">
         <div style="flex:1">
-          <div class="row"><span class="kind-tag" data-kind="${esc(r.kind)}">${esc(km.label)}</span> ${statusPill(inst)}</div>
+          <div class="row"><span class="kind-tag" data-kind="${esc(r.kind)}">${esc(km.label)}</span> <span data-slot="status">${statusPill(inst)}</span></div>
           <h2 class="dh-title mt8">${esc(r.name)}</h2>
           <div class="dh-sub">${esc(r.blurb)}</div>
         </div>
@@ -486,14 +613,13 @@ function renderDetail(animate) {
 
       ${actionRow(r, inst)}
 
-      ${inst && inst.steps.length ? `<div class="section"><h3 class="section-h">${cap((inst.phase && BUSY.has(inst.state)) ? inst.state.replace(/-/g,' ') : 'Progress')}</h3><div class="panel-box">${stepsList(inst)}</div></div>` : ''}
+      <div data-slot="steps">${stepsSectionHtml(inst)}</div>
 
-      ${andonBanner(r, inst)}
+      <div data-slot="andon">${andonBanner(r, inst)}</div>
 
-      ${instrument(r, inst)}
+      <div data-slot="instrument">${instrument(r, inst)}</div>
 
-      <div class="section"><h3 class="section-h">${teardownActive ? cap(inst.state.replace(/-/g,' ')) + ' — newest first' : 'Compensators — named undo + honest post-state'}</h3>
-        <div class="panel-box">${inst ? ledgerRows(inst, teardownActive) : `<div class="ledger">${r.compensators.map(c => `<div class="comp-row"><div class="comp-top"><span class="comp-label">${esc(c.label)}</span>${c.human_gated ? '<span class="comp-gate">human-gated</span>' : ''}</div><div class="comp-cmd mono">$ ${esc(c.cmd)}</div><div class="comp-post">post-state: <b>${esc(c.postState)}</b></div></div>`).join('')}</div>`}</div></div>
+      <div data-slot="ledger">${ledgerSectionHtml(r, inst, teardownActive)}</div>
 
       <div class="section"><h3 class="section-h">Pinned artifacts</h3><div class="panel-box"><dl class="kv">${r.pins.map(p => `<dt>${esc(p.label)}</dt><dd>${esc(p.ref)} <span class="muted">${p.vendored ? '· vendored' : '· ⚠ not vendored'}</span></dd>`).join('')}</dl></div></div>
     </div>
@@ -515,14 +641,31 @@ function renderChrome() {
 }
 
 /* ---------- modal ---------- */
+function openModal(modal) {
+  if (!modalOpener && typeof document !== 'undefined' && document.activeElement && document.activeElement !== document.body) {
+    modalOpener = document.activeElement;
+    modalOpenerDesc = captureFocusDescriptor(modalOpener);
+  }
+  STATE.modal = modal;
+  renderModal();
+}
 function closeModal(callback) {
   const opener = modalOpener;
+  const openerDesc = modalOpenerDesc;
   modalOpener = null;
+  modalOpenerDesc = null;
   STATE.modal = null;
   renderModal();
   if (typeof callback === 'function') callback();
-  if (!STATE.modal && opener && typeof opener.focus === 'function' && opener.isConnected !== false) {
-    try { opener.focus(); } catch (_) {}
+  if (!STATE.modal) {
+    if (opener && typeof opener.focus === 'function' && opener.isConnected !== false) {
+      try { opener.focus(); return; } catch (_) {}
+    }
+    if (restoreFocusDescriptor(openerDesc)) return;
+    const fallback = $('#detail .action-row button') || $('#detail [data-act]') || $('#catalog .card[tabindex="0"]');
+    if (fallback && typeof fallback.focus === 'function') {
+      try { fallback.focus(); } catch (_) {}
+    }
   }
 }
 function renderModal() {
@@ -539,6 +682,7 @@ function renderModal() {
   }
   if (!modalOpener && typeof document !== 'undefined' && document.activeElement && document.activeElement !== document.body) {
     modalOpener = document.activeElement;
+    modalOpenerDesc = captureFocusDescriptor(modalOpener);
   }
   let cls = 'modal';
   let inner = '';
@@ -583,10 +727,9 @@ function renderModal() {
 }
 
 /* ---------- toasts ---------- */
-let toastSeq = 0;
 function toast(msg, kind) {
-  const id = ++toastSeq;
   const host = $('#toasts');
+  if (!host) return;
   const el = document.createElement('div');
   el.className = 'toast' + (kind === 'warn' ? ' warn' : '');
   el.setAttribute('role', 'status');
@@ -597,10 +740,20 @@ function toast(msg, kind) {
 
 /* ---------- master render ---------- */
 function render() {
+  const activeBefore = typeof document !== 'undefined' ? document.activeElement : null;
+  const focusDesc = captureFocusDescriptor(activeBefore);
+  if (STATE.modal && !modalOpener && activeBefore && activeBefore !== document.body) {
+    modalOpener = activeBefore;
+    modalOpenerDesc = focusDesc;
+  }
   renderChrome();
   renderCatalog();
   renderDetail(false);
   renderModal();
+  if (!STATE.modal && focusDesc && typeof document !== 'undefined'
+      && (!document.activeElement || document.activeElement === document.body || document.activeElement.isConnected === false)) {
+    restoreFocusDescriptor(focusDesc);
+  }
 }
 
 /* ============================================================================
@@ -613,11 +766,11 @@ function selectRecipe(id) {
 }
 
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-act]');
+  const t = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
   if (!t) return;
-  const act = t.dataset.act, id = t.dataset.id, r = id && recipeById(id);
+  const act = t.dataset.act, id = t.dataset.id, r = id ? recipeById(id) : null;
   switch (act) {
-    case 'select': selectRecipe(id); break;
+    case 'select': if (r) selectRecipe(id); break;
     case 'back-to-catalog': {
       const main = $('#main');
       if (main) main.classList.remove('detail-open');
@@ -626,20 +779,20 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'deselect': { const inst = Object.hasOwn(STATE.instances, STATE.selectedId) ? STATE.instances[STATE.selectedId] : null; if (inst) inst.andon = null; renderDetail(false); break; }
-    case 'preflight': SIM.preflight(r); break;
-    case 'run': SIM.run(r); break;
-    case 'reResolve': SIM.reResolve(r); break;
-    case 'fixFloor': SIM.fixFloor(r); break;
-    case 'rollback': SIM.rollback(r); break;
-    case 'teardown': SIM.beginTeardown(r); break;
-    case 'drift': SIM.driftDetected(r); break;
-    case 'reProbe': SIM.reProbe(r); break;
+    case 'preflight': if (r) SIM.preflight(r); break;
+    case 'run': if (r) SIM.run(r); break;
+    case 'reResolve': if (r) SIM.reResolve(r); break;
+    case 'fixFloor': if (r) SIM.fixFloor(r); break;
+    case 'rollback': if (r) SIM.rollback(r); break;
+    case 'teardown': if (r) SIM.beginTeardown(r); break;
+    case 'drift': if (r) SIM.driftDetected(r); break;
+    case 'reProbe': if (r) SIM.reProbe(r); break;
     case 'gate-approve': { const cb = STATE.modal && STATE.modal.onApprove; closeModal(cb); break; }
     case 'gate-cancel': { const cb = STATE.modal && STATE.modal.onCancel; closeModal(cb); break; }
     case 'stop-confirm': { const cb = STATE.modal && STATE.modal.onConfirm; closeModal(cb); break; }
     case 'stop-cancel': closeModal(); break;
     case 'scrim': if (e.target === t) { closeModal(STATE.modal && STATE.modal.onCancel); } break;
-    case 'toggle-theme': STATE.theme = STATE.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('er-theme', STATE.theme); renderChrome(); break;
+    case 'toggle-theme': STATE.theme = STATE.theme === 'dark' ? 'light' : 'dark'; safeStorageSet('er-theme', STATE.theme); renderChrome(); break;
     case 'toggle-exec':
       STATE.online = !STATE.online;
       // Going offline must HALT in-flight simulations (clear their timers/intervals)
@@ -657,8 +810,9 @@ document.addEventListener('click', (e) => {
 
 // config inputs (changeParam)
 document.addEventListener('input', (e) => {
-  const t = e.target.closest('[data-act="param"]'); if (!t) return;
-  const r = recipeById(t.dataset.id); const d = draftFor(r);
+  const t = e.target && e.target.closest ? e.target.closest('[data-act="param"]') : null; if (!t) return;
+  const r = recipeById(t.dataset.id); if (!r) return;
+  const d = draftFor(r);
   d[t.dataset.key] = t.value;
   // re-validate + re-enable run WITHOUT destroying the input the user is typing in:
   // surgically swap only the action row instead of rebuilding col.innerHTML.
@@ -673,7 +827,7 @@ document.addEventListener('input', (e) => {
   }
 });
 document.addEventListener('input', (e) => {
-  const s = e.target.closest('#search'); if (!s) return;
+  const s = e.target && e.target.closest ? e.target.closest('#search') : null; if (!s) return;
   STATE.filters.q = s.value; renderCatalog();
   announceFilterCount(250);
   // keep focus in the search box after re-render
@@ -746,8 +900,25 @@ function loadCatalog() {
 }
 
 /* ---------- boot ---------- */
+function hydrateStaticChrome() {
+  const brandMark = document.getElementById('brand-mark');
+  if (brandMark) brandMark.innerHTML = ICON.reactor.replace('fill="none"', 'fill="none" style="color:var(--accent)"');
+  const searchIco = document.getElementById('search-ico');
+  if (searchIco) searchIco.innerHTML = ICON.search;
+  const themeIco = document.getElementById('theme-ico');
+  if (themeIco) themeIco.innerHTML = ICON.moon;
+  const rigGpu = document.getElementById('rig-gpu');
+  if (rigGpu) rigGpu.textContent = RIG.gpu;
+  const rigVram = document.getElementById('rig-vram');
+  if (rigVram) rigVram.textContent = RIG.vramCeiling + ' GB';
+  const rigDriver = document.getElementById('rig-driver');
+  if (rigDriver) rigDriver.textContent = RIG.driver;
+  const rigCuda = document.getElementById('rig-cuda');
+  if (rigCuda) rigCuda.textContent = RIG.cuda + ' · ' + RIG.sm;
+}
 function boot() {
-  STATE.theme = localStorage.getItem('er-theme') || 'dark';
+  hydrateStaticChrome();
+  STATE.theme = safeStorageGet('er-theme', 'dark') || 'dark';
   renderChrome();
   renderDetail(false);
   loadCatalog();

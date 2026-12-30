@@ -4,8 +4,9 @@ This first slice is the SAFE foundation: read the recipe layer, detect the rig, 
 a recipe (capability + resolvability + instance_id) — all non-side-effecting. `provision` (materialize
 → launch → measure, with lock/ledger/compensators) is the next increment and is intentionally guarded.
 """
+
 from __future__ import annotations
-import argparse, sys
+import argparse, sqlite3, sys
 from . import recipes as R
 from . import rig as RIG
 from .resolve import resolve
@@ -18,7 +19,7 @@ from .providers import provider_for
 _ICON = {"pass": "ok ", "halt": "HALT", "warn": "warn", "deferred": "....", "note": "note"}
 
 
-def cmd_rig(args):
+def cmd_rig(args: argparse.Namespace) -> None:
     g = RIG.detect()
     print(f"GPU         {g.gpu}")
     print(f"VRAM        {g.vram_gb} GB")
@@ -29,7 +30,7 @@ def cmd_rig(args):
     print(f"compat-band {g.compat_band()}")
 
 
-def cmd_list(args):
+def cmd_list(args: argparse.Namespace) -> None:
     recs = R.list_recipe_summaries(args.db, executable_only=not args.all)
     print(f"{'KIND':18s} {'BACKEND':20s} {'V':2s} SLUG")
     for r in recs:
@@ -37,12 +38,14 @@ def cmd_list(args):
     print(f"\n{len(recs)} {'executable' if not args.all else 'total'} recipes")
 
 
-def cmd_show(args):
+def cmd_show(args: argparse.Namespace) -> None:
     r = R.load_recipe(args.slug, args.db)
     if not r:
         sys.exit(f"no recipe: {args.slug}")
     print(f"{r.slug}\n  {r.summary or ''}")
-    print(f"  kind={r.kind}  backend={r.backend}  axis={r.axis}  verified={'Y' if r.verified else '-'}  executable={'Y' if r.executable else '-'}")
+    print(
+        f"  kind={r.kind}  backend={r.backend}  axis={r.axis}  verified={'Y' if r.verified else '-'}  executable={'Y' if r.executable else '-'}"
+    )
     if r.baselines:
         print("  baselines:")
         for b in r.baselines:
@@ -52,18 +55,20 @@ def cmd_show(args):
         for c in r.constraints:
             print(f"    [{c.ctype}] {c.expr}")
     if r.artifacts:
-        print(f"  artifacts: {len(r.artifacts)} ({sum(1 for a in r.artifacts if a.store_expect=='index')} index-only)")
+        print(
+            f"  artifacts: {len(r.artifacts)} ({sum(1 for a in r.artifacts if a.store_expect == 'index')} index-only)"
+        )
     if r.compensators:
         print("  compensators:")
-        for c in r.compensators:
-            print(f"    {c.step} -> {c.undo_cmd} [{c.compensatable}]")
+        for comp in r.compensators:
+            print(f"    {comp.step} -> {comp.undo_cmd} [{comp.compensatable}]")
     if r.techniques:
         print("  cross-KB techniques (training-knowledge):")
         for t in r.techniques:
             print(f"    [{t.category}] {t.name}")
 
 
-def cmd_preflight(args):
+def cmd_preflight(args: argparse.Namespace) -> None:
     r = R.load_recipe(args.slug, args.db)
     if not r:
         sys.exit(f"no recipe: {args.slug}")
@@ -80,8 +85,9 @@ def cmd_preflight(args):
         else:
             # BACKEND-B-004: a provider with only a stub match() must not advertise a 'YES' it can't
             # honor. Say so plainly instead of implying it will run.
-            print(f"provider {prov.backend}  match=n/a — provider not implemented "
-                  f"(native-win-compile is the first slice)")
+            print(
+                f"provider {prov.backend}  match=n/a — provider not implemented (native-win-compile is the first slice)"
+            )
     else:
         print("provider (modifier — inherits target's backend)")
     print(f"instance {res.instance_id}")
@@ -97,8 +103,10 @@ def cmd_preflight(args):
     n_note = sum(1 for c in res.checks if c.status == "note")
     n_deferred = sum(1 for c in res.checks if c.status == "deferred")
     if n_note or n_deferred:
-        print(f"\n{n_note} note-only / {n_deferred} deferred — see notes "
-              f"(note = no evaluator handler for the expr; deferred = re-checked at materialize)")
+        print(
+            f"\n{n_note} note-only / {n_deferred} deferred — see notes "
+            f"(note = no evaluator handler for the expr; deferred = re-checked at materialize)"
+        )
     print(f"\nreproducible: {'yes' if res.reproducible else 'no (vendor pins — Goal 1)'}")
     if res.ok:
         print("PREFLIGHT OK — no halts. (provision is the next executor increment)")
@@ -107,47 +115,70 @@ def cmd_preflight(args):
         sys.exit(2)
 
 
-def cmd_provision(args):
+def cmd_provision(args: argparse.Namespace) -> None:
     from . import provision
+
     r = R.load_recipe(args.slug, args.db)
     if not r:
         sys.exit(f"no recipe: {args.slug}")
-    provision.run(r, RIG.detect(), execute=args.execute, model=args.model, port=args.port, from_dir=getattr(args, "from_dir", None))
+    provision.run(
+        r,
+        RIG.detect(),
+        execute=args.execute,
+        model=args.model,
+        port=args.port,
+        from_dir=getattr(args, "from_dir", None),
+    )
 
 
-def cmd_teardown(args):
+def cmd_teardown(args: argparse.Namespace) -> None:
     from . import provision
+
     provision.compensate(args.instance)
 
 
-def cmd_status(args):
+def cmd_status(args: argparse.Namespace) -> None:
     from . import provision
+
     d = provision._ledger_load()
     if not d:
-        print("no provisioned instances"); return
+        print("no provisioned instances")
+        return
     for iid, e in d.items():
+        state = str(e.get("state") or "unknown")
         extra = f"  pid={e.get('pid')} :{e.get('port')}" if e.get("pid") else ""
         tps = f"  {e.get('measured_tok_s')} tok/s" if e.get("measured_tok_s") else ""
-        print(f"  {iid}  {e.get('state'):12s} {e.get('recipe','')[:46]}{extra}{tps}")
+        print(f"  {iid}  {state:12s} {str(e.get('recipe') or '')[:46]}{extra}{tps}")
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="er", description="engine-room — recipe-driven local-AI engine provisioner")
     p.add_argument("--db", default=R.DEFAULT_DB, help="recipe DB (tensor-engine-knowledge/engines.db)")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("rig", help="show the detected rig fingerprint").set_defaults(fn=cmd_rig)
-    pl = sub.add_parser("list", help="list recipes"); pl.add_argument("--all", action="store_true"); pl.set_defaults(fn=cmd_list)
-    ps = sub.add_parser("show", help="show a recipe"); ps.add_argument("slug"); ps.set_defaults(fn=cmd_show)
-    pp = sub.add_parser("preflight", help="resolve + capability/resolvability check (no side effects)"); pp.add_argument("slug"); pp.set_defaults(fn=cmd_preflight)
+    pl = sub.add_parser("list", help="list recipes")
+    pl.add_argument("--all", action="store_true")
+    pl.set_defaults(fn=cmd_list)
+    ps = sub.add_parser("show", help="show a recipe")
+    ps.add_argument("slug")
+    ps.set_defaults(fn=cmd_show)
+    pp = sub.add_parser("preflight", help="resolve + capability/resolvability check (no side effects)")
+    pp.add_argument("slug")
+    pp.set_defaults(fn=cmd_preflight)
     pv = sub.add_parser("provision", help="plan (dry-run) or --execute materialize->launch->measure")
     pv.add_argument("slug", help="recipe slug to provision (see `er list`)")
-    pv.add_argument("--execute", action="store_true",
-                    help="run for real; without it, dry-run plan only — the only flag that touches the rig")
+    pv.add_argument(
+        "--execute",
+        action="store_true",
+        help="run for real; without it, dry-run plan only — the only flag that touches the rig",
+    )
     pv.add_argument("--model", help="path to the model (.gguf) to serve/measure — required with --execute")
-    pv.add_argument("--from", dest="from_dir",
-                    help="reuse an existing engine dir already on the rig (skip the download/vendor step)")
-    pv.add_argument("--port", type=int, default=8080,
-                    help="127.0.0.1 port for the launched server (default 8080)")
+    pv.add_argument(
+        "--from",
+        dest="from_dir",
+        help="reuse an existing engine dir already on the rig (skip the download/vendor step)",
+    )
+    pv.add_argument("--port", type=int, default=8080, help="127.0.0.1 port for the launched server (default 8080)")
     pv.set_defaults(fn=cmd_provision)
     pt = sub.add_parser("teardown", help="roll back a provisioned instance (compensators, newest-first)")
     pt.add_argument("instance", help="instance id to roll back (see `er status`)")
@@ -159,7 +190,7 @@ def main(argv=None):
     # a raw traceback. SystemExit (argparse / deliberate exits) passes through untouched.
     try:
         args.fn(args)
-    except RuntimeError as ex:
+    except (RuntimeError, sqlite3.Error, OSError) as ex:
         print(f"er: error: {ex}", file=sys.stderr)
         raise SystemExit(1)
 

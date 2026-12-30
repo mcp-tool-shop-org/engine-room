@@ -1,6 +1,6 @@
-import type { SiteConfig } from '@mcptoolshop/site-theme';
+import type { DefaultSiteConfig } from '@mcptoolshop/site-theme';
 
-export const config: SiteConfig = {
+export const config: DefaultSiteConfig = {
   title: 'engine-room',
   description:
     'Recipe-driven provisioner for local AI engines — the executor over the tensor-engine recipe layer',

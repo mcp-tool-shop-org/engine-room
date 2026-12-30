@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:* wss:; object-src 'none'; base-uri 'self'">
 <title>engine-room — Control Panel</title>
 <link rel="stylesheet" href="styles.css">
 <template id="__bundler_thumbnail">
@@ -71,6 +72,7 @@
         </div>
       </div>
       <div class="catalog" id="catalog" role="listbox" aria-label="engine recipes"></div>
+      <div class="catalog-state" id="catalog-state" hidden></div>
     </section>
 
     <!-- Detail -->
@@ -84,15 +86,5 @@
 <script src="data.js"></script>
 <script src="engine.js"></script>
 <script src="ui.js"></script>
-<script>
-  // hydrate static chrome that depends on RIG / ICON (after scripts load)
-  document.getElementById('brand-mark').innerHTML = ICON.reactor.replace('fill="none"', 'fill="none" style="color:var(--accent)"');
-  document.getElementById('search-ico').innerHTML = ICON.search;
-  document.getElementById('theme-ico').innerHTML = ICON.moon;
-  document.getElementById('rig-gpu').textContent = RIG.gpu;
-  document.getElementById('rig-vram').textContent = RIG.vramCeiling + ' GB';
-  document.getElementById('rig-driver').textContent = RIG.driver;
-  document.getElementById('rig-cuda').textContent = RIG.cuda + ' · ' + RIG.sm;
-</script>
 </body>
 </html>

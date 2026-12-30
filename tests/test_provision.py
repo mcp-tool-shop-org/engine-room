@@ -24,6 +24,7 @@ Stage-A fix-up (sibling sites the wave missed):
   * IF-9 — the corrupt-ledger durability test exercises the full corruption->backup->recovery
     cycle and proves the prior instance's rollback handle survives (not just that load raises).
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -59,6 +60,7 @@ class _Tmp(unittest.TestCase):
         provision.ER_ROOT = self._saved_root
         provision.LEDGER = self._saved_ledger
         import shutil
+
         shutil.rmtree(self.td, ignore_errors=True)
 
     def rec(self, slug):
@@ -133,7 +135,7 @@ class TestVerdictBoundDir(_Tmp):
     def test_lower_pass_and_fail(self):
         r = self.rec("llama-main")
         b = provision._select_baseline(r, model="Qwen3-4B")  # 286 lower
-        self.assertTrue(provision._verdict(290.0, b)[0])   # above floor -> PASS
+        self.assertTrue(provision._verdict(290.0, b)[0])  # above floor -> PASS
         self.assertFalse(provision._verdict(280.0, b)[0])  # below floor -> FAIL
 
     def test_upper_pass_and_fail(self):
@@ -201,61 +203,70 @@ class TestDownloadShaVerify(_Tmp):
 
     def test_matching_full_sha_passes(self):
         data = b"engine-room artifact payload" * 100
-        src = self._write("good.bin", data)
         full = hashlib.sha256(data).hexdigest()
         dest = os.path.join(provision.ER_ROOT, "cache", "good.bin")
-        # monkeypatch urlretrieve to copy local file (no network)
-        self._patch_urlretrieve(src)
-        got = provision._download("file://good", dest, full)
+        self._patch_download_urlopen(data)
+        got = provision._download("https://example.invalid/good.bin", dest, full)
         self.assertEqual(got, full)
 
     def test_prefix_only_match_is_rejected(self):
         # the OLD bug: a sha sharing only the first 12 hex chars would pass.
         data = b"payload-A"
-        src = self._write("a.bin", data)
         real = hashlib.sha256(data).hexdigest()
         forged = real[:12] + ("0" if real[12] != "0" else "1") * (64 - 12)
-        self.assertEqual(real[:12], forged[:12])      # share the 48-bit prefix
-        self.assertNotEqual(real, forged)             # differ in full
+        self.assertEqual(real[:12], forged[:12])  # share the 48-bit prefix
+        self.assertNotEqual(real, forged)  # differ in full
         dest = os.path.join(provision.ER_ROOT, "cache", "a.bin")
-        self._patch_urlretrieve(src)
+        self._patch_download_urlopen(data)
         with self.assertRaises(RuntimeError):
-            provision._download("file://a", dest, forged)
+            provision._download("https://example.invalid/a.bin", dest, forged)
 
     def test_placeholder_sha_skips(self):
         data = b"payload-B"
-        src = self._write("b.bin", data)
         dest = os.path.join(provision.ER_ROOT, "cache", "b.bin")
-        self._patch_urlretrieve(src)
+        self._patch_download_urlopen(data)
         # '<sha256>' placeholder -> skip the check, still return the computed hash
-        got = provision._download("file://b", dest, "<sha256>")
+        got = provision._download("https://example.invalid/b.bin", dest, "<sha256>")
         self.assertEqual(got, hashlib.sha256(data).hexdigest())
 
-    def _patch_urlretrieve(self, src):
-        import shutil
+    def _patch_download_urlopen(self, data: bytes):
         import urllib.request
-        orig = urllib.request.urlretrieve
 
-        def fake(url, dest):
-            shutil.copyfile(src, dest)
-            return dest, None
+        orig = urllib.request.urlopen
 
-        urllib.request.urlretrieve = fake
-        self.addCleanup(lambda: setattr(urllib.request, "urlretrieve", orig))
+        class _FakeResp:
+            def __init__(self, payload: bytes):
+                self._stream = io.BytesIO(payload)
+                self.headers = {"Content-Length": str(len(payload))}
+
+            def read(self, n=-1):
+                return self._stream.read(n)
+
+            def close(self):
+                self._stream.close()
+
+        def fake(url, timeout=None):
+            return _FakeResp(data)
+
+        urllib.request.urlopen = fake
+        self.addCleanup(lambda: setattr(urllib.request, "urlopen", orig))
 
 
 # ---------------------------------------------------------------- A-001/002: identity-verified stop honesty
 class TestCompensateHonesty(_Tmp):
     """INVARIANT (both halves):
-       SUCCESS path -> taskkill invoked AND state == 'rolled-back';
-       probe-INCONCLUSIVE / kill-FAIL path -> taskkill NOT invoked AND state != 'rolled-back'."""
+    SUCCESS path -> taskkill invoked AND state == 'rolled-back';
+    probe-INCONCLUSIVE / kill-FAIL path -> taskkill NOT invoked AND state != 'rolled-back'."""
 
     def _seed_ledger(self):
         inst = os.path.join(provision.ER_ROOT, "instances", "llama-main-deadbeef")
         os.makedirs(inst, exist_ok=True)
         entry = {
-            "recipe": "llama-main", "instance_id": "deadbeef", "inst_dir": inst,
-            "state": "starting", "compensators": [
+            "recipe": "llama-main",
+            "instance_id": "deadbeef",
+            "inst_dir": inst,
+            "state": "starting",
+            "compensators": [
                 {"kind": "rmtree", "path": inst},
                 {"kind": "stop", "pid": 4242, "port": 8080},
             ],
@@ -268,6 +279,7 @@ class TestCompensateHonesty(_Tmp):
         self.addCleanup(setattr, provision, "_alive", provision._alive)
         self.addCleanup(setattr, provision, "_exe_under", provision._exe_under)
         import subprocess
+
         orig_run = subprocess.run
         provision._alive = lambda pid: alive
         provision._exe_under = lambda pid, root: exe_under
@@ -280,6 +292,7 @@ class TestCompensateHonesty(_Tmp):
 
                 class _R:
                     returncode = 0
+
                 return _R()
             return orig_run(cmd, *a, **k)
 
@@ -304,10 +317,10 @@ class TestCompensateHonesty(_Tmp):
         provision.compensate("deadbeef")
         self.assertEqual(killed, [], "inconclusive identity must NOT kill")
         e = provision._ledger_load()["deadbeef"]
-        self.assertNotEqual(e["state"], "rolled-back",
-                            "dishonest rollback: stop did not succeed yet state claims rolled-back")
-        self.assertTrue(os.path.isdir(inst),
-                        "rmtree must not blindly fire when the stop did not succeed")
+        self.assertNotEqual(
+            e["state"], "rolled-back", "dishonest rollback: stop did not succeed yet state claims rolled-back"
+        )
+        self.assertTrue(os.path.isdir(inst), "rmtree must not blindly fire when the stop did not succeed")
 
     def test_not_ours_does_not_kill_but_is_honest(self):
         # exe_under False == verified NOT ours (recycled pid). Must not kill; the server we
@@ -329,10 +342,8 @@ class TestCompensateHonesty(_Tmp):
         provision.compensate("deadbeef")
         self.assertEqual(killed, [], "dead pid -> no kill")
         e = provision._ledger_load()["deadbeef"]
-        self.assertEqual(e["state"], "rolled-back",
-                         "process already gone -> rollback is honest")
-        self.assertFalse(os.path.isdir(inst),
-                         "verified-gone pid -> clean teardown removes the instance dir")
+        self.assertEqual(e["state"], "rolled-back", "process already gone -> rollback is honest")
+        self.assertFalse(os.path.isdir(inst), "verified-gone pid -> clean teardown removes the instance dir")
 
     def test_alive_probe_unrunnable_is_not_a_clean_teardown(self):
         # IF-3 (BOTH halves, vs test_already_gone above): an _alive probe that returns None
@@ -349,6 +360,7 @@ class TestCompensateHonesty(_Tmp):
         provision._exe_under = lambda pid, root: ident_calls.append(pid) or True
 
         import subprocess
+
         orig_run = subprocess.run
 
         def fake_run(cmd, *a, **k):
@@ -357,6 +369,7 @@ class TestCompensateHonesty(_Tmp):
 
                 class _R:
                     returncode = 0
+
                 return _R()
             return orig_run(cmd, *a, **k)
 
@@ -365,14 +378,13 @@ class TestCompensateHonesty(_Tmp):
 
         provision.compensate("deadbeef")
         self.assertEqual(killed, [], "an unrunnable liveness probe must NOT kill a possibly-live orphan")
-        self.assertEqual(ident_calls, [],
-                         "identity probe must not even run before liveness is confirmed")
+        self.assertEqual(ident_calls, [], "identity probe must not even run before liveness is confirmed")
         e = provision._ledger_load()["deadbeef"]
-        self.assertNotEqual(e["state"], "rolled-back",
-                            "inconclusive liveness must NEVER resolve to a clean 'rolled-back'")
+        self.assertNotEqual(
+            e["state"], "rolled-back", "inconclusive liveness must NEVER resolve to a clean 'rolled-back'"
+        )
         self.assertEqual(e["state"], "stop-failed")
-        self.assertTrue(os.path.isdir(inst),
-                        "instance dir of a possibly-live orphan must be KEPT, not rmtree'd")
+        self.assertTrue(os.path.isdir(inst), "instance dir of a possibly-live orphan must be KEPT, not rmtree'd")
 
 
 # ---------------------------------------------------------------- A-001: exe_under uses no wmic
@@ -382,6 +394,7 @@ class TestExeUnderProbe(_Tmp):
 
     def test_probe_does_not_shell_out_to_wmic(self):
         import subprocess
+
         seen = []
         orig = subprocess.run
 
@@ -391,6 +404,7 @@ class TestExeUnderProbe(_Tmp):
             class _R:
                 returncode = 0
                 stdout = ""  # no path -> not ours
+
             return _R()
 
         subprocess.run = fake_run
@@ -400,6 +414,7 @@ class TestExeUnderProbe(_Tmp):
 
     def test_probe_failure_is_inconclusive_none(self):
         import subprocess
+
         orig = subprocess.run
 
         def boom(cmd, *a, **k):
@@ -418,11 +433,13 @@ class TestAliveParse(_Tmp):
 
     def _patch_tasklist(self, stdout):
         import subprocess
+
         orig = subprocess.run
 
         def fake_run(cmd, *a, **k):
             class _R:
                 returncode = 0
+
             _R.stdout = stdout
             return _R()
 
@@ -442,6 +459,7 @@ class TestAliveParse(_Tmp):
         # IF-3: tasklist absent / OS error -> tri-state None (inconclusive), NOT a fail-safe False.
         # A False here would let compensate() treat a possibly-live orphan as 'process already gone'.
         import subprocess
+
         orig = subprocess.run
 
         def boom(cmd, *a, **k):
@@ -449,31 +467,30 @@ class TestAliveParse(_Tmp):
 
         subprocess.run = boom
         self.addCleanup(setattr, subprocess, "run", orig)
-        self.assertIsNone(provision._alive(4242),
-                          "an unrunnable tasklist probe must be inconclusive (None), not False")
+        self.assertIsNone(provision._alive(4242), "an unrunnable tasklist probe must be inconclusive (None), not False")
 
     def test_probe_nonzero_return_is_inconclusive_none(self):
         # tasklist returns non-zero (e.g. access denied) -> cannot confirm gone -> None.
         import subprocess
+
         orig = subprocess.run
 
         def fake_run(cmd, *a, **k):
             class _R:
                 returncode = 1
                 stdout = ""
+
             return _R()
 
         subprocess.run = fake_run
         self.addCleanup(setattr, subprocess, "run", orig)
-        self.assertIsNone(provision._alive(4242),
-                          "a failed tasklist (rc!=0) must be inconclusive (None), not False")
+        self.assertIsNone(provision._alive(4242), "a failed tasklist (rc!=0) must be inconclusive (None), not False")
 
     def test_no_matching_task_is_verified_gone_false(self):
         # tasklist with a PID filter that matches nothing prints an INFO line (rc 0) -> verified
         # GONE -> False (this is the only honest path to a clean teardown).
-        self._patch_tasklist('INFO: No tasks are running which match the specified criteria.\n')
-        self.assertIs(provision._alive(4242), False,
-                      "an INFO: no-tasks result is a VERIFIED-gone False, not None")
+        self._patch_tasklist("INFO: No tasks are running which match the specified criteria.\n")
+        self.assertIs(provision._alive(4242), False, "an INFO: no-tasks result is a VERIFIED-gone False, not None")
 
 
 # ---------------------------------------------------------------- A-009: corrupt ledger durability
@@ -503,8 +520,11 @@ class TestLedgerCorruption(_Tmp):
             json.dump(good, f)
         recovered = provision._ledger_load()
         self.assertIn("inst-A", recovered, "inst-A handle must survive corruption->recovery")
-        self.assertEqual(recovered["inst-A"]["compensators"][0]["pid"], 4242,
-                         "the rollback pid must not be clobbered by the corruption event")
+        self.assertEqual(
+            recovered["inst-A"]["compensators"][0]["pid"],
+            4242,
+            "the rollback pid must not be clobbered by the corruption event",
+        )
 
     def test_handle_survives_corruption_and_is_not_clobbered_by_next_put(self):
         # End-to-end: corrupt -> detect+back up -> recover -> a SUBSEQUENT put for a NEW instance
@@ -526,8 +546,11 @@ class TestLedgerCorruption(_Tmp):
         d = provision._ledger_load()
         self.assertIn("inst-A", d)
         self.assertIn("inst-B", d)
-        self.assertEqual(d["inst-A"]["compensators"][0]["pid"], 4242,
-                         "inst-A's rollback handle must still be present after recovery + new put")
+        self.assertEqual(
+            d["inst-A"]["compensators"][0]["pid"],
+            4242,
+            "inst-A's rollback handle must still be present after recovery + new put",
+        )
 
 
 # ================================================================ STAGE C: Stage-B proactive amends
@@ -541,40 +564,53 @@ class TestDownloadAtomicity(_Tmp):
     dest after the fetch AND (sha present) verify complete. A mid-stream failure leaves NO dest
     (next run is a clean cache MISS) and no stray .part; success atomically replaces."""
 
-    def test_midstream_failure_leaves_no_dest_and_no_part(self):
+    def _patch_stream(self, chunks=None, *, fail_after_first=False, headers=None):
         import urllib.request
+
+        orig = urllib.request.urlopen
+
+        class _FakeResp:
+            def __init__(self):
+                self._chunks = list(chunks or [])
+                self._idx = 0
+                self.headers = headers or {}
+                self.closed = False
+
+            def read(self, n=-1):
+                if self._idx >= len(self._chunks):
+                    return b""
+                chunk = self._chunks[self._idx]
+                self._idx += 1
+                if fail_after_first and self._idx == 2:
+                    raise OSError("connection reset mid-stream")
+                return chunk
+
+            def close(self):
+                self.closed = True
+
+        def fake(url, timeout=None):
+            return _FakeResp()
+
+        urllib.request.urlopen = fake
+        self.addCleanup(lambda: setattr(urllib.request, "urlopen", orig))
+
+    def test_midstream_failure_leaves_no_dest_and_no_part(self):
         dest = os.path.join(provision.ER_ROOT, "cache", "engine.zip")
-        orig = urllib.request.urlretrieve
-
-        def boom(url, target):
-            # simulate a fetch that writes a truncated .part then dies mid-stream
-            with open(target, "wb") as f:
-                f.write(b"PK\x03\x04truncated-")
-            raise OSError("connection reset mid-stream")
-
-        urllib.request.urlretrieve = boom
-        self.addCleanup(lambda: setattr(urllib.request, "urlretrieve", orig))
+        self._patch_stream([b"PK\x03\x04truncated-", b"never"], fail_after_first=True)
         with self.assertRaises(OSError):
             provision._download("https://example.invalid/engine.zip", dest, None)
-        self.assertFalse(os.path.exists(dest),
-                         "a mid-stream failure must NOT materialize dest (would be a poisoned cache hit)")
-        self.assertFalse(os.path.exists(dest + ".part"),
-                         "the truncated .part must be cleaned up, not left to confuse the next run")
+        self.assertFalse(
+            os.path.exists(dest), "a mid-stream failure must NOT materialize dest (would be a poisoned cache hit)"
+        )
+        self.assertFalse(
+            os.path.exists(dest + ".part"), "the truncated .part must be cleaned up, not left to confuse the next run"
+        )
 
     def test_sha_mismatch_leaves_no_dest(self):
         # a fully-fetched body whose sha is WRONG must also never become a cache hit.
-        import urllib.request
         data = b"payload-X" * 50
         dest = os.path.join(provision.ER_ROOT, "cache", "x.zip")
-        orig = urllib.request.urlretrieve
-
-        def fake(url, target):
-            with open(target, "wb") as f:
-                f.write(data)
-            return target, None
-
-        urllib.request.urlretrieve = fake
-        self.addCleanup(lambda: setattr(urllib.request, "urlretrieve", orig))
+        self._patch_stream([data])
         with self.assertRaises(RuntimeError):
             provision._download("https://example.invalid/x.zip", dest, "b" * 64)
         self.assertFalse(os.path.exists(dest), "a sha-mismatch body must not be promoted to dest")
@@ -582,24 +618,17 @@ class TestDownloadAtomicity(_Tmp):
 
     def test_success_atomically_replaces_into_dest(self):
         import urllib.request
+
         data = b"a real engine zip payload" * 20
         full = hashlib.sha256(data).hexdigest()
         dest = os.path.join(provision.ER_ROOT, "cache", "ok.zip")
-        orig = urllib.request.urlretrieve
-
-        def fake(url, target):
-            with open(target, "wb") as f:
-                f.write(data)
-            return target, None
-
-        urllib.request.urlretrieve = fake
-        self.addCleanup(lambda: setattr(urllib.request, "urlretrieve", orig))
+        self._patch_stream([data[:40], data[40:]])
         got = provision._download("https://example.invalid/ok.zip", dest, full)
         self.assertEqual(got, full)
         self.assertTrue(os.path.exists(dest), "a verified body must land at dest")
         self.assertFalse(os.path.exists(dest + ".part"), "no stray .part after a clean replace")
         # a SECOND call is a cache hit on the existing dest (no re-fetch).
-        urllib.request.urlretrieve = lambda *a, **k: (_ for _ in ()).throw(AssertionError("should not re-fetch"))
+        urllib.request.urlopen = lambda *a, **k: (_ for _ in ()).throw(AssertionError("should not re-fetch"))
         self.assertEqual(provision._download("https://example.invalid/ok.zip", dest, full), full)
 
     def test_cache_hit_self_heals_a_stray_part_from_an_earlier_crash(self):
@@ -607,25 +636,24 @@ class TestDownloadAtomicity(_Tmp):
         # sits beside it. The cache-hit branch must self-heal — remove the orphan .part — so it
         # never accumulates, while still returning the verified hash and never re-fetching.
         import urllib.request
+
         data = b"already-cached engine payload" * 8
         full = hashlib.sha256(data).hexdigest()
         cache = os.path.join(provision.ER_ROOT, "cache")
         os.makedirs(cache, exist_ok=True)
         dest = os.path.join(cache, "heal.zip")
         with open(dest, "wb") as f:
-            f.write(data)                       # the real, verified cache entry
+            f.write(data)  # the real, verified cache entry
         with open(dest + ".part", "wb") as f:
-            f.write(b"truncated-leftover")      # the orphan a prior crash left behind
+            f.write(b"truncated-leftover")  # the orphan a prior crash left behind
         # any fetch attempt would be a bug on a cache hit.
-        orig = urllib.request.urlretrieve
-        urllib.request.urlretrieve = lambda *a, **k: (_ for _ in ()).throw(
-            AssertionError("a cache hit must not re-fetch"))
-        self.addCleanup(lambda: setattr(urllib.request, "urlretrieve", orig))
+        orig = urllib.request.urlopen
+        urllib.request.urlopen = lambda *a, **k: (_ for _ in ()).throw(AssertionError("a cache hit must not re-fetch"))
+        self.addCleanup(lambda: setattr(urllib.request, "urlopen", orig))
         got = provision._download("https://example.invalid/heal.zip", dest, full)
         self.assertEqual(got, full, "the cache hit must still return the verified hash")
         self.assertTrue(os.path.exists(dest), "the verified cache entry must remain")
-        self.assertFalse(os.path.exists(dest + ".part"),
-                         "the stray .part must be self-healed (removed) on a cache hit")
+        self.assertFalse(os.path.exists(dest + ".part"), "the stray .part must be self-healed (removed) on a cache hit")
 
 
 # ---------------------------------------------------------------- helpers for full run() drives
@@ -635,7 +663,7 @@ class _RunHarness(_Tmp):
 
     def _patch_no_vram(self):
         self.addCleanup(setattr, provision, "_sample_vram_gb", provision._sample_vram_gb)
-        provision._sample_vram_gb = lambda: None   # 'could not sample' -> warn, never halts
+        provision._sample_vram_gb = lambda: None  # 'could not sample' -> warn, never halts
 
     def _patch_port_free(self, free=True):
         self.addCleanup(setattr, providers, "_port_free", providers._port_free)
@@ -646,6 +674,7 @@ class _RunHarness(_Tmp):
         # special-case a registered engine dir; delegate every other walk (e.g. shutil.rmtree in
         # tearDown) to the real os.walk with its original signature (topdown/onerror/followlinks).
         import os as _os
+
         orig_walk = _os.walk
         self.addCleanup(setattr, _os, "walk", orig_walk)
         roots = {os.path.realpath(d) for d in (engine_dirs or (self.td,))}
@@ -663,6 +692,7 @@ class _RunHarness(_Tmp):
         # Records the kwargs Popen was called with under created["kwargs"] so a test can assert
         # the server's stderr is NOT an unbounded subprocess.PIPE (the deadlock regression).
         import subprocess as _sp
+
         orig = _sp.Popen
         self.addCleanup(setattr, _sp, "Popen", orig)
         created = {}
@@ -686,9 +716,9 @@ class _RunHarness(_Tmp):
         _sp.Popen = fake_popen
         return created
 
-    def _patch_urlopen(self, *, health_ok=True, completion=None, completion_raw=None,
-                       completion_exc=None):
+    def _patch_urlopen(self, *, health_ok=True, completion=None, completion_raw=None, completion_exc=None):
         import urllib.request
+
         orig = urllib.request.urlopen
         self.addCleanup(setattr, urllib.request, "urlopen", orig)
 
@@ -722,12 +752,13 @@ class TestPortInUse(_RunHarness):
 
     def test_bound_port_andons_before_popen(self):
         self._patch_server_present()
-        self._patch_port_free(free=False)        # the port is TAKEN
+        self._patch_port_free(free=False)  # the port is TAKEN
         created = self._patch_popen(poll_returns=None)
         prov = providers.NativeWinCompile()
         with self.assertRaises(RuntimeError) as cm:
-            prov.launch(self.rec("llama-main"), fake_rig(), self.td, self.td,
-                        model="m.gguf", port=8080, update=lambda **k: None)
+            prov.launch(
+                self.rec("llama-main"), fake_rig(), self.td, self.td, model="m.gguf", port=8080, update=lambda **k: None
+            )
         self.assertIn("in use", str(cm.exception).lower())
         self.assertNotIn("proc", created, "Popen must NOT be called when the port is taken")
 
@@ -758,17 +789,26 @@ class TestProcDiedEarly(_RunHarness):
         os.makedirs(inst, exist_ok=True)
         with open(os.path.join(inst, "server.log"), "wb") as f:
             f.write(b"loading model...\nCUDA error: out of memory\n")
-        self._patch_urlopen(health_ok=False)   # health would never come anyway
+        self._patch_urlopen(health_ok=False)  # health would never come anyway
 
         class _P:
             pid = 1
-            stderr = None   # the post-fix reality: no PIPE attached to a long-lived server
+            stderr = None  # the post-fix reality: no PIPE attached to a long-lived server
+
             def poll(self_inner):
                 return 9
+
         prov = providers.NativeWinCompile()
         with self.assertRaises(RuntimeError) as cm:
-            prov.probe(self.rec("llama-main"), fake_rig(), proc=_P(), model="m.gguf",
-                       port=8080, update=lambda **k: None, inst_dir=inst)
+            prov.probe(
+                self.rec("llama-main"),
+                fake_rig(),
+                proc=_P(),
+                model="m.gguf",
+                port=8080,
+                update=lambda **k: None,
+                inst_dir=inst,
+            )
         msg = str(cm.exception)
         self.assertIn("exited with code 9", msg, "the ANDON must name the proc's exit code")
         self.assertIn("out of memory", msg, "the server.log tail must be echoed for diagnosis")
@@ -779,23 +819,27 @@ class TestProcDiedEarly(_RunHarness):
         # redirects stdout+stderr to {inst}/server.log, so the resulting proc has stderr is None
         # and a server.log exists.
         import subprocess as _sp
+
         self._patch_server_present(self.td)
         self._patch_port_free(free=True)
         created = self._patch_popen(poll_returns=None)
         inst = os.path.join(self.td, "inst-launch")
         os.makedirs(inst, exist_ok=True)
         prov = providers.NativeWinCompile()
-        proc, _server = prov.launch(self.rec("llama-main"), fake_rig(), inst, self.td,
-                                    model="m.gguf", port=8080, update=lambda **k: None)
+        proc, _server = prov.launch(
+            self.rec("llama-main"), fake_rig(), inst, self.td, model="m.gguf", port=8080, update=lambda **k: None
+        )
         kw = created["kwargs"]
-        self.assertNotEqual(kw.get("stderr"), _sp.PIPE,
-                            "the server's stderr must NOT be an unbounded PIPE (deadlock regression)")
+        self.assertNotEqual(
+            kw.get("stderr"), _sp.PIPE, "the server's stderr must NOT be an unbounded PIPE (deadlock regression)"
+        )
         # stdout is the logfile and stderr folds into it (STDOUT) — never a PIPE.
-        self.assertNotEqual(kw.get("stdout"), _sp.PIPE,
-                            "the server's stdout must not be a PIPE either")
+        self.assertNotEqual(kw.get("stdout"), _sp.PIPE, "the server's stdout must not be a PIPE either")
         self.assertIsNone(proc.stderr, "a logfile-redirected server proc has no stderr PIPE")
-        self.assertTrue(os.path.exists(os.path.join(inst, "server.log")),
-                        "launch must open a per-instance server.log to absorb server output")
+        self.assertTrue(
+            os.path.exists(os.path.join(inst, "server.log")),
+            "launch must open a per-instance server.log to absorb server output",
+        )
 
 
 # ---------------------------------------------------------------- B-007: measure parse contextual ANDON
@@ -806,19 +850,26 @@ class TestMeasureParseAndon(_RunHarness):
     def _live_proc(self):
         class _P:
             pid = 2
-            stderr = None   # logfile-redirected server -> no stderr PIPE
+            stderr = None  # logfile-redirected server -> no stderr PIPE
+
             def poll(self_inner):
-                return None   # alive throughout
+                return None  # alive throughout
+
         return _P()
 
     def test_non_json_completion_is_contextual_andon(self):
         self._patch_no_vram()
-        self._patch_urlopen(health_ok=True,
-                            completion_raw=b"<html><body>502 Bad Gateway</body></html>")
+        self._patch_urlopen(health_ok=True, completion_raw=b"<html><body>502 Bad Gateway</body></html>")
         prov = providers.NativeWinCompile()
         with self.assertRaises(RuntimeError) as cm:
-            prov.probe(self.rec("llama-main"), fake_rig(), proc=self._live_proc(),
-                       model="Qwen3-4B", port=8080, update=lambda **k: None)
+            prov.probe(
+                self.rec("llama-main"),
+                fake_rig(),
+                proc=self._live_proc(),
+                model="Qwen3-4B",
+                port=8080,
+                update=lambda **k: None,
+            )
         msg = str(cm.exception)
         self.assertIn("did not return JSON", msg)
         self.assertIn("502 Bad Gateway", msg, "the contextual ANDON must echo the body it got")
@@ -830,8 +881,14 @@ class TestMeasureParseAndon(_RunHarness):
         self._patch_urlopen(health_ok=True, completion={"tokens_predicted": 256})
         prov = providers.NativeWinCompile()
         # model=Qwen3-4B -> baseline 286 lower; 256 tok over a tiny dt is fast -> PASS expected.
-        result = prov.probe(self.rec("llama-main"), fake_rig(), proc=self._live_proc(),
-                            model="Qwen3-4B", port=8080, update=lambda **k: None)
+        result = prov.probe(
+            self.rec("llama-main"),
+            fake_rig(),
+            proc=self._live_proc(),
+            model="Qwen3-4B",
+            port=8080,
+            update=lambda **k: None,
+        )
         self.assertEqual(result["ntok"], 256)
         self.assertIn("tok_s", result)
 
@@ -847,8 +904,10 @@ class TestVramCeilingHaltsLive(_RunHarness):
         class _P:
             pid = 7
             stderr = None
+
             def poll(self_inner):
                 return None
+
         return _P()
 
     def _patch_vram(self, gb):
@@ -861,8 +920,14 @@ class TestVramCeilingHaltsLive(_RunHarness):
         self._patch_urlopen(health_ok=True, completion={"tokens_predicted": 256})
         prov = providers.NativeWinCompile()
         with self.assertRaises(RuntimeError) as cm:
-            prov.probe(self.rec("llama-main"), fake_rig(), proc=self._live_proc(),
-                       model="Qwen3-4B", port=8080, update=lambda **k: None)
+            prov.probe(
+                self.rec("llama-main"),
+                fake_rig(),
+                proc=self._live_proc(),
+                model="Qwen3-4B",
+                port=8080,
+                update=lambda **k: None,
+            )
         msg = str(cm.exception)
         self.assertIn("ANDON", msg)
         self.assertIn("breached", msg, "the live halt must carry the VRAM-breach reason")
@@ -870,6 +935,8 @@ class TestVramCeilingHaltsLive(_RunHarness):
     def test_run_systemexits_when_vram_breaches_ceiling(self):
         # End-to-end through run(): a breaching VRAM sample must HALT the reconcile (SystemExit 2),
         # roll back, and never mark the instance ready.
+        import subprocess
+
         from_dir = os.path.join(self.td, "engine-vram")
         os.makedirs(from_dir, exist_ok=True)
         self._patch_vram(40.0)
@@ -877,12 +944,22 @@ class TestVramCeilingHaltsLive(_RunHarness):
         self._patch_server_present(from_dir)
         self._patch_popen(poll_returns=None)
         self._patch_urlopen(health_ok=True, completion={"tokens_predicted": 256})
+        self.addCleanup(setattr, provision, "_process_start_time", provision._process_start_time)
+        self.addCleanup(setattr, provision, "_alive", provision._alive)
+        self.addCleanup(setattr, provision, "_exe_under", provision._exe_under)
+        orig_run = subprocess.run
+        self.addCleanup(setattr, subprocess, "run", orig_run)
+        provision._process_start_time = lambda pid: "2026-12-29T20:15:00.000000Z"
+        provision._alive = lambda pid: True
+        provision._exe_under = lambda pid, root, started=None: True
+        subprocess.run = lambda cmd, *a, **k: type("_R", (), {"returncode": 0})()
         buf = io.StringIO()
         exc = None
         with contextlib.redirect_stdout(buf):
             try:
-                provision.run(self.rec("llama-main"), fake_rig(), execute=True, model="Qwen3-4B",
-                              port=8080, from_dir=from_dir)
+                provision.run(
+                    self.rec("llama-main"), fake_rig(), execute=True, model="Qwen3-4B", port=8080, from_dir=from_dir
+                )
             except SystemExit as e:
                 exc = e
         self.assertIsNotNone(exc, "a VRAM breach must SystemExit out of run()")
@@ -890,8 +967,8 @@ class TestVramCeilingHaltsLive(_RunHarness):
         self.assertIn("breached", buf.getvalue(), "run()'s ANDON must name the VRAM breach")
         d = provision._ledger_load()
         iid = next(iter(d))
-        self.assertNotEqual(d[iid]["state"], "ready",
-                            "a VRAM-breached instance must NEVER be marked ready")
+        self.assertNotEqual(d[iid]["state"], "ready", "a VRAM-breached instance must NEVER be marked ready")
+        self.assertEqual(d[iid]["state"], "rolled-back")
 
 
 # ---------------------------------------------------------------- B-004 + B-005: full run() via provider + run.log
@@ -903,16 +980,15 @@ class TestRunOrchestrationAndLog(_RunHarness):
     def _drive_run(self, *, from_dir, completion=None, completion_raw=None, expect_exit):
         self._patch_no_vram()
         self._patch_port_free(free=True)
-        self._patch_server_present(from_dir)   # engine dir is the --from dir
-        self._patch_popen(poll_returns=None)   # stays alive through the health wait
+        self._patch_server_present(from_dir)  # engine dir is the --from dir
+        self._patch_popen(poll_returns=None)  # stays alive through the health wait
         self._patch_urlopen(health_ok=True, completion=completion, completion_raw=completion_raw)
         r = self.rec("llama-main")
         buf = io.StringIO()
         exc = None
         with contextlib.redirect_stdout(buf):
             try:
-                provision.run(r, fake_rig(), execute=True, model="Qwen3-4B", port=8080,
-                              from_dir=from_dir)
+                provision.run(r, fake_rig(), execute=True, model="Qwen3-4B", port=8080, from_dir=from_dir)
             except SystemExit as e:
                 exc = e
         if expect_exit is None:
@@ -926,8 +1002,7 @@ class TestRunOrchestrationAndLog(_RunHarness):
         # --from reuses a dir (skips download); a healthy server measures PASS -> READY.
         from_dir = os.path.join(self.td, "engine")
         os.makedirs(from_dir, exist_ok=True)
-        out = self._drive_run(from_dir=from_dir, completion={"tokens_predicted": 256},
-                              expect_exit=None)
+        out = self._drive_run(from_dir=from_dir, completion={"tokens_predicted": 256}, expect_exit=None)
         self.assertIn("READY", out)
         # the instance dir + run.log exist with phase entries.
         d = provision._ledger_load()
@@ -944,21 +1019,68 @@ class TestRunOrchestrationAndLog(_RunHarness):
         self.assertEqual(d[iid]["measured_tok_s"], d[iid]["measured_tok_s"])  # present
 
     def test_andon_run_records_reason_in_run_log(self):
-        # a non-JSON completion -> ANDON -> run() SystemExit(2); the run.log must carry the reason.
+        # a non-JSON completion -> ANDON -> run() SystemExit(2); run.log carries the reason AND
+        # compensate() verifies process identity against from_dir (reaching rolled-back without
+        # touching from_dir).
+        import subprocess
+
         from_dir = os.path.join(self.td, "engine2")
         os.makedirs(from_dir, exist_ok=True)
-        out = self._drive_run(from_dir=from_dir,
-                              completion_raw=b"<html>502</html>", expect_exit=2)
+        sentinel = os.path.join(from_dir, "keep-engine.txt")
+        with open(sentinel, "w", encoding="utf-8") as f:
+            f.write("reused engine")
+
+        logged_lines = []
+        orig_run_log = provision._run_log
+        self.addCleanup(setattr, provision, "_run_log", orig_run_log)
+
+        def spy_run_log(inst_dir, line):
+            logged_lines.append(line)
+            return orig_run_log(inst_dir, line)
+
+        provision._run_log = spy_run_log
+        self.addCleanup(setattr, provision, "_process_start_time", provision._process_start_time)
+        self.addCleanup(setattr, provision, "_alive", provision._alive)
+        provision._process_start_time = lambda pid: "2026-12-29T20:15:00.000000Z"
+        provision._alive = lambda pid: True
+
+        orig_run = subprocess.run
+        self.addCleanup(setattr, subprocess, "run", orig_run)
+        killed = []
+
+        def fake_run(cmd, *a, **k):
+            if cmd and cmd[0] == "powershell":
+                return type(
+                    "_R",
+                    (),
+                    {
+                        "returncode": 0,
+                        "stdout": json.dumps(
+                            {
+                                "exe": os.path.join(from_dir, "llama-server.exe"),
+                                "created": "2026-12-29T20:15:00.000Z",
+                            }
+                        ),
+                    },
+                )()
+            if cmd and cmd[0] == "taskkill":
+                killed.append(int(cmd[cmd.index("/PID") + 1]))
+                return type("_R2", (), {"returncode": 0})()
+            return orig_run(cmd, *a, **k)
+
+        subprocess.run = fake_run
+
+        out = self._drive_run(from_dir=from_dir, completion_raw=b"<html>502</html>", expect_exit=2)
         self.assertIn("ANDON", out)
+        joined = "\n".join(logged_lines)
+        self.assertIn("[ANDON]", joined, "run.log must record the ANDON reason on failure")
+        self.assertIn("did not return JSON", joined)
+        self.assertEqual(killed, [5151], "identity check against --from dir must kill the launched pid")
         d = provision._ledger_load()
         iid = next(iter(d))
-        inst = d[iid]["inst_dir"]
-        with open(os.path.join(inst, "run.log"), encoding="utf-8") as f:
-            text = f.read()
-        self.assertIn("[ANDON]", text, "run.log must record the ANDON reason on failure")
-        self.assertIn("did not return JSON", text)
-        # the ledger state is NOT 'ready' and the instance was compensated (state reflects rollback).
-        self.assertNotEqual(d[iid]["state"], "ready")
+        self.assertEqual(d[iid]["state"], "rolled-back")
+        self.assertFalse(os.path.exists(d[iid]["inst_dir"]), "inst_dir must be removed on clean rollback")
+        self.assertTrue(os.path.exists(sentinel), "reused --from dir must never be deleted by rmtree")
 
 
 # ---------------------------------------------------------------- B-005 / B-004: provider contract
@@ -986,35 +1108,46 @@ class TestProviderContract(_Tmp):
     def test_unwired_backends_advertise_neither_flag(self):
         for backend in ("portable-bundle", "venv", "onnx-compile", "python-proxy", "raw-cmd"):
             p = providers.REGISTRY[backend]
-            self.assertFalse(p.match_implemented,
-                             f"{backend} has only a stub match() — match_implemented must be False")
-            self.assertFalse(p.reconcile_implemented,
-                             f"{backend} is not wired yet — reconcile_implemented must be False")
+            self.assertFalse(
+                p.match_implemented, f"{backend} has only a stub match() — match_implemented must be False"
+            )
+            self.assertFalse(
+                p.reconcile_implemented, f"{backend} is not wired yet — reconcile_implemented must be False"
+            )
 
     def test_run_refuses_execute_on_unimplemented_backend(self):
         # An unimplemented backend must NEVER reach the rig-touching reconcile loop on --execute.
         # plan()'s backend gate blocks it first (BLOCKED), so run() returns WITHOUT writing a ledger
         # entry or launching anything — the provider-contract guard in run() is defense-in-depth
         # behind that. Either way the contract holds: no side effects on an unwired backend.
-        r = self.rec("img-upper")   # backend=venv, an unimplemented provider
+        r = self.rec("img-upper")  # backend=venv, an unimplemented provider
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             provision.run(r, fake_rig(), execute=True, model="m.gguf", port=8080)
-        self.assertIn("not implemented", buf.getvalue().lower(),
-                      "an unwired backend must be refused with a 'not implemented' message")
-        self.assertEqual(provision._ledger_load(), {},
-                         "an unwired backend must write NO ledger entry (no side effects)")
+        self.assertIn(
+            "not implemented",
+            buf.getvalue().lower(),
+            "an unwired backend must be refused with a 'not implemented' message",
+        )
+        self.assertEqual(
+            provision._ledger_load(), {}, "an unwired backend must write NO ledger entry (no side effects)"
+        )
 
     def test_run_execute_guard_blocks_unimplemented_when_plan_would_allow(self):
         # Directly exercise run()'s provider-contract guard (BACKEND-B-004 defense-in-depth): force
         # plan() to return an executable plan for a venv-backed recipe, and prove run() still
         # SystemExits with 'not implemented' rather than driving an unwired provider.
         from executor.provision import Plan
+
         r = self.rec("img-upper")  # backend=venv
         res = provision.resolve(r, fake_rig())
-        fake_plan = Plan(recipe=r.slug, backend=r.backend, instance_id="deadbeef",
-                         inst_dir=os.path.join(provision.ER_ROOT, "instances", "x"),
-                         preflight=res)
+        fake_plan = Plan(
+            recipe=r.slug,
+            backend=r.backend,
+            instance_id="deadbeef",
+            inst_dir=os.path.join(provision.ER_ROOT, "instances", "x"),
+            preflight=res,
+        )
         fake_plan.steps = [provision.Step("activate", "launch", "noop", True)]
         orig_plan = provision.plan
         provision.plan = lambda *a, **k: fake_plan
@@ -1029,21 +1162,24 @@ class TestProviderContract(_Tmp):
         # mistaken for "ready to run". Force plan() to hand run() an executable plan so we exercise
         # the guard directly (plan() would otherwise BLOCK a non-native backend first).
         from executor.provision import Plan
+
         r = self.rec("wsl-floor")  # backend=wsl2-docker (match real, reconcile not)
         res = provision.resolve(r, fake_rig())
-        fake_plan = Plan(recipe=r.slug, backend=r.backend, instance_id="deadbeef",
-                         inst_dir=os.path.join(provision.ER_ROOT, "instances", "x"),
-                         preflight=res)
+        fake_plan = Plan(
+            recipe=r.slug,
+            backend=r.backend,
+            instance_id="deadbeef",
+            inst_dir=os.path.join(provision.ER_ROOT, "instances", "x"),
+            preflight=res,
+        )
         fake_plan.steps = [provision.Step("activate", "launch", "noop", True)]
         orig_plan = provision.plan
         provision.plan = lambda *a, **k: fake_plan
         self.addCleanup(setattr, provision, "plan", orig_plan)
         with self.assertRaises(SystemExit) as cm:
             provision.run(r, fake_rig(), execute=True, model="m.gguf", port=8080)
-        self.assertIn("not implemented", str(cm.exception),
-                      "a match-only backend must still be refused on --execute")
-        self.assertEqual(provision._ledger_load(), {},
-                         "the guard must fire before any ledger write (no side effects)")
+        self.assertIn("not implemented", str(cm.exception), "a match-only backend must still be refused on --execute")
+        self.assertEqual(provision._ledger_load(), {}, "the guard must fire before any ledger write (no side effects)")
 
     def test_provider_methods_exist_on_contract(self):
         prov = providers.NativeWinCompile()
@@ -1060,12 +1196,14 @@ class TestPreflightNoteRender(_Tmp):
     def _preflight_out(self, slug):
         class _Args:
             pass
+
         a = _Args()
         a.slug = slug
         a.db = self.db
         buf = io.StringIO()
         # cmd_preflight calls RIG.detect(); patch it to the fake rig (no nvidia-smi shell-out).
         import executor.rig as rigmod
+
         orig = rigmod.detect
         rigmod.detect = lambda: fake_rig()
         self.addCleanup(setattr, rigmod, "detect", orig)
@@ -1073,7 +1211,7 @@ class TestPreflightNoteRender(_Tmp):
             try:
                 cli.cmd_preflight(a)
             except SystemExit:
-                pass   # a HALT recipe exits; we only inspect the rendered output
+                pass  # a HALT recipe exits; we only inspect the rendered output
         return buf.getvalue()
 
     def test_unknown_status_does_not_keyerror_and_has_note_glyph(self):
@@ -1081,8 +1219,11 @@ class TestPreflightNoteRender(_Tmp):
         # .get(status, status) renders it raw rather than raising KeyError. We exercise the icon
         # map directly (the render contract) AND the live 'note' glyph.
         self.assertEqual(cli._ICON.get("note", "note"), "note")
-        self.assertEqual(cli._ICON.get("some-future-status", "some-future-status"),
-                         "some-future-status", "unknown status must fall back to its raw name")
+        self.assertEqual(
+            cli._ICON.get("some-future-status", "some-future-status"),
+            "some-future-status",
+            "unknown status must fall back to its raw name",
+        )
         # NEVER a KeyError on an unmapped status (the latent bug this closes).
         try:
             _ = cli._ICON.get("totally-unknown", "totally-unknown")
@@ -1095,11 +1236,11 @@ class TestPreflightNoteRender(_Tmp):
         # coordinator-owned; here we only assert cli renders whatever statuses it's handed.)
         import executor.cli as climod
         from executor.resolve import Check, ResolveResult
+
         orig_resolve = climod.resolve
 
         def fake_resolve(recipe, rig):
-            res = ResolveResult(recipe=recipe.slug, backend=recipe.backend,
-                                instance_id="abcd1234", ok=True)
+            res = ResolveResult(recipe=recipe.slug, backend=recipe.backend, instance_id="abcd1234", ok=True)
             res.checks = [
                 Check("torch_cuda==cu130", "note", "no evaluator handler for the expr"),
                 Check("abi_equal", "deferred", "verified at materialize"),
@@ -1112,18 +1253,17 @@ class TestPreflightNoteRender(_Tmp):
         out = self._preflight_out("unmapped-expr")
         self.assertIn("[note]", out, "the 'note' status must render with its distinct glyph")
         self.assertIn("torch_cuda==cu130", out)
-        self.assertIn("1 note-only / 1 deferred", out,
-                      "the footer must count note-only + deferred constraints")
+        self.assertIn("1 note-only / 1 deferred", out, "the footer must count note-only + deferred constraints")
 
     def test_no_footer_when_no_note_or_deferred(self):
         # a recipe whose checks are all pass/warn must NOT print the note/deferred footer.
         import executor.cli as climod
         from executor.resolve import Check, ResolveResult
+
         orig_resolve = climod.resolve
 
         def fake_resolve(recipe, rig):
-            res = ResolveResult(recipe=recipe.slug, backend=recipe.backend,
-                                instance_id="abcd1234", ok=True)
+            res = ResolveResult(recipe=recipe.slug, backend=recipe.backend, instance_id="abcd1234", ok=True)
             res.checks = [Check("gpu_arch>=sm_120", "pass", "ok")]
             return res
 
@@ -1141,10 +1281,12 @@ class TestPreflightProviderNotImplemented(_Tmp):
     def _preflight_out(self, slug):
         class _Args:
             pass
+
         a = _Args()
         a.slug = slug
         a.db = self.db
         import executor.rig as rigmod
+
         orig = rigmod.detect
         rigmod.detect = lambda: fake_rig()
         self.addCleanup(setattr, rigmod, "detect", orig)
@@ -1166,8 +1308,7 @@ class TestPreflightProviderNotImplemented(_Tmp):
         # match (gated on match_implemented), NOT 'n/a'. (The old single `implemented` flag would
         # have shown either a misleading 'YES' OR an over-eager 'n/a' depending on its value.)
         out = self._preflight_out("wsl-floor")  # wsl2-docker, match_implemented=True
-        self.assertIn("provider wsl2-docker  match=", out,
-                      "a real match() must render its YES/no verdict, not n/a")
+        self.assertIn("provider wsl2-docker  match=", out, "a real match() must render its YES/no verdict, not n/a")
         self.assertNotIn("match=n/a", out)
         self.assertNotIn("not implemented", out)
 
@@ -1206,6 +1347,7 @@ class TestCliErrorShape(_Tmp):
         # makes argparse bind the patched fn. A RuntimeError out of args.fn(args) must surface as a
         # structured 'er: error: <msg>' on stderr + SystemExit(1), with NO traceback.
         import executor.cli as climod
+
         orig = climod.cmd_status
 
         def boom(args):
@@ -1221,8 +1363,9 @@ class TestCliErrorShape(_Tmp):
                 cli.main(["--db", self.db, "status"])
         self.assertEqual(cm.exception.code, 1, "a command RuntimeError must exit 1")
         text = err.getvalue()
-        self.assertIn("er: error: synthetic command failure", text,
-                      "the error must be a structured one-liner on stderr")
+        self.assertIn(
+            "er: error: synthetic command failure", text, "the error must be a structured one-liner on stderr"
+        )
         self.assertNotIn("Traceback", text, "no raw traceback may reach the operator")
         self.assertNotIn("Traceback", out.getvalue())
 
@@ -1276,12 +1419,16 @@ class TestLaunchJsonAndStaticLauncher(_RunHarness):
         tricky_model = os.path.join(self.td, 'models %TEMP% & ^ | "quoted" name.gguf')
         prov = providers.NativeWinCompile()
         _proc, server = prov.launch(
-            self.rec("llama-main"), fake_rig(), inst, engine_dir,
-            model=tricky_model, port=8080, update=lambda **k: None,
+            self.rec("llama-main"),
+            fake_rig(),
+            inst,
+            engine_dir,
+            model=tricky_model,
+            port=8080,
+            update=lambda **k: None,
         )
 
-        self.assertFalse(os.path.exists(os.path.join(inst, "run.cmd")),
-                         "legacy run.cmd batch shim must NOT be created")
+        self.assertFalse(os.path.exists(os.path.join(inst, "run.cmd")), "legacy run.cmd batch shim must NOT be created")
         spec_path = os.path.join(inst, "launch.json")
         run_py_path = os.path.join(inst, "run.py")
         self.assertTrue(os.path.exists(spec_path), "launch.json must be created")
@@ -1301,24 +1448,29 @@ class TestLaunchJsonAndStaticLauncher(_RunHarness):
     def test_static_run_py_executes_launch_json_without_shell(self):
         import subprocess
         import sys
+
         inst = os.path.join(provision.ER_ROOT, "instances", "llama-main-runpy")
         os.makedirs(inst, exist_ok=True)
         marker = "meta_%TEMP%&|^_ok"
         out_file = os.path.join(inst, "out.txt")
         with open(os.path.join(inst, "launch.json"), "w", encoding="utf-8") as f:
-            json.dump({
-                "cmd": [
-                    sys.executable, "-c",
-                    "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text(sys.argv[2], encoding='utf-8')",
-                    out_file, marker,
-                ],
-                "cwd": inst,
-            }, f)
+            json.dump(
+                {
+                    "cmd": [
+                        sys.executable,
+                        "-c",
+                        "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text(sys.argv[2], encoding='utf-8')",
+                        out_file,
+                        marker,
+                    ],
+                    "cwd": inst,
+                },
+                f,
+            )
         with open(os.path.join(inst, "run.py"), "w", encoding="utf-8", newline="\n") as f:
             f.write(providers._RUN_PY_SOURCE)
 
-        res = subprocess.run([sys.executable, os.path.join(inst, "run.py")],
-                             capture_output=True, text=True, timeout=15)
+        res = subprocess.run([sys.executable, os.path.join(inst, "run.py")], capture_output=True, text=True, timeout=15)
         self.assertEqual(res.returncode, 0, res.stderr)
         with open(out_file, encoding="utf-8") as f:
             self.assertEqual(f.read(), marker)
@@ -1331,13 +1483,21 @@ class TestLaunchJsonAndStaticLauncher(_RunHarness):
         prov = providers.NativeWinCompile()
         for bad_model in ("", "   ", "m\x00.gguf", "m\r.gguf", "m\n.gguf"):
             with self.assertRaises(RuntimeError) as cm:
-                prov.launch(self.rec("llama-main"), fake_rig(), inst, self.td,
-                            model=bad_model, port=8080, update=lambda **k: None)
+                prov.launch(
+                    self.rec("llama-main"),
+                    fake_rig(),
+                    inst,
+                    self.td,
+                    model=bad_model,
+                    port=8080,
+                    update=lambda **k: None,
+                )
             self.assertIn("ANDON", str(cm.exception))
         self.assertNotIn("proc", created, "Popen must NOT be called for invalid model paths")
 
     def test_launch_rejects_control_chars_in_server_path_before_popen(self):
         import os as _os
+
         orig_walk = _os.walk
         self.addCleanup(setattr, _os, "walk", orig_walk)
         _os.walk = lambda top, *a, **k: iter([(os.path.join(self.td, "bad\ndir"), [], ["llama-server.exe"])])
@@ -1346,8 +1506,9 @@ class TestLaunchJsonAndStaticLauncher(_RunHarness):
         inst = os.path.join(provision.ER_ROOT, "instances", "llama-main-badserver")
         prov = providers.NativeWinCompile()
         with self.assertRaises(RuntimeError) as cm:
-            prov.launch(self.rec("llama-main"), fake_rig(), inst, self.td,
-                        model="ok.gguf", port=8080, update=lambda **k: None)
+            prov.launch(
+                self.rec("llama-main"), fake_rig(), inst, self.td, model="ok.gguf", port=8080, update=lambda **k: None
+            )
         self.assertIn("ANDON", str(cm.exception))
         self.assertNotIn("proc", created)
 
@@ -1377,9 +1538,18 @@ class TestSlugContainmentAndPidStartTime(_RunHarness):
             ".leading-dot",
             "has space",
             "a" * 65,
-            "CON", "con", "Prn", "aux", "NUL",
-            "COM1", "com9", "LPT1", "lpt9",
-            "CON.txt", "nul.recipe", "com3.v1",
+            "CON",
+            "con",
+            "Prn",
+            "aux",
+            "NUL",
+            "COM1",
+            "com9",
+            "LPT1",
+            "lpt9",
+            "CON.txt",
+            "nul.recipe",
+            "com3.v1",
         ]
         for bad in bad_slugs:
             with self.assertRaises(RuntimeError, msg=f"validate_slug must reject {bad!r}"):
@@ -1387,8 +1557,9 @@ class TestSlugContainmentAndPidStartTime(_RunHarness):
             with self.assertRaises(RuntimeError, msg=f"load_recipe must reject {bad!r}"):
                 R.load_recipe(bad, self.db)
             with self.assertRaises(RuntimeError, msg=f"RecipeSummary must reject {bad!r}"):
-                R.RecipeSummary(slug=bad, kind="launchable-server", backend="native-win-compile",
-                                verified=1, executable=1)
+                R.RecipeSummary(
+                    slug=bad, kind="launchable-server", backend="native-win-compile", verified=1, executable=1
+                )
 
         # Valid slugs including reserved-name prefixes that are NOT bare/dot-delimited reserved names
         for good in ("llama-main", "a", "A" * 64, "console", "com10", "nul-safe_1.2"):
@@ -1446,11 +1617,11 @@ class TestSlugContainmentAndPidStartTime(_RunHarness):
 
     def test_run_enforces_containment_before_makedirs(self):
         from executor.provision import Plan
+
         r = self.rec("llama-main")
         outside = os.path.join(self.td, "escape-target")
         res = provision.resolve(r, fake_rig())
-        bad_plan = Plan(recipe=r.slug, backend=r.backend, instance_id="bad00001",
-                        inst_dir=outside, preflight=res)
+        bad_plan = Plan(recipe=r.slug, backend=r.backend, instance_id="bad00001", inst_dir=outside, preflight=res)
         bad_plan.steps = [provision.Step("prepare", "mkdir", f"mkdir {outside}", True)]
         orig_plan = provision.plan
         provision.plan = lambda *a, **k: bad_plan
@@ -1467,8 +1638,11 @@ class TestSlugContainmentAndPidStartTime(_RunHarness):
             f.write("do not delete")
 
         entry = {
-            "recipe": "llama-main", "instance_id": "tampered", "inst_dir": victim,
-            "state": "starting", "compensators": [{"kind": "rmtree", "path": victim}],
+            "recipe": "llama-main",
+            "instance_id": "tampered",
+            "inst_dir": victim,
+            "state": "starting",
+            "compensators": [{"kind": "rmtree", "path": victim}],
         }
         provision._ledger_put("tampered", entry)
         provision.compensate("tampered")
@@ -1481,6 +1655,7 @@ class TestSlugContainmentAndPidStartTime(_RunHarness):
 
     def test_exe_under_rejects_sibling_prefix_and_empty_or_relative_root(self):
         import subprocess
+
         inst_1 = os.path.join(provision.ER_ROOT, "instances", "inst-1")
         inst_10 = os.path.join(provision.ER_ROOT, "instances", "inst-10")
         os.makedirs(inst_1, exist_ok=True)
@@ -1496,13 +1671,14 @@ class TestSlugContainmentAndPidStartTime(_RunHarness):
                 class _R:
                     returncode = 0
                     stdout = payload
+
                 return _R()
+
             return _runner
 
         # Sibling prefix: inst-1 vs inst-10/llama-server.exe -> MUST be False
         subprocess.run = fake_run(json.dumps({"exe": sibling_exe, "created": "2026-12-29T20:00:00.000Z"}))
-        self.assertIs(provision._exe_under(4242, inst_1), False,
-                      "sibling prefix inst-10 must NOT match inst-1")
+        self.assertIs(provision._exe_under(4242, inst_1), False, "sibling prefix inst-10 must NOT match inst-1")
 
         # Empty and relative roots -> MUST be False
         subprocess.run = fake_run(json.dumps({"exe": own_exe, "created": "2026-12-29T20:00:00.000Z"}))
@@ -1524,6 +1700,7 @@ class TestSlugContainmentAndPidStartTime(_RunHarness):
 
     def test_run_records_started_at_and_compensate_verifies_it(self):
         import subprocess
+
         from_dir = os.path.join(self.td, "engine-st")
         os.makedirs(from_dir, exist_ok=True)
         self._patch_no_vram()
@@ -1536,8 +1713,9 @@ class TestSlugContainmentAndPidStartTime(_RunHarness):
 
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            provision.run(self.rec("llama-main"), fake_rig(), execute=True, model="Qwen3-4B",
-                          port=8080, from_dir=from_dir)
+            provision.run(
+                self.rec("llama-main"), fake_rig(), execute=True, model="Qwen3-4B", port=8080, from_dir=from_dir
+            )
 
         d = provision._ledger_load()
         iid = next(iter(d))
@@ -1545,8 +1723,7 @@ class TestSlugContainmentAndPidStartTime(_RunHarness):
         self.assertEqual(len(stop_comps), 1)
         self.assertEqual(stop_comps[0]["started_at"], "2026-12-29T20:15:00.000000Z")
 
-        # Now simulate PID recycling on teardown: exe is inside inst_dir, but CreationDate changed
-        inst = d[iid]["inst_dir"]
+        # Now simulate PID recycling on teardown: exe is inside from_dir, but CreationDate changed
         self.addCleanup(setattr, provision, "_alive", provision._alive)
         provision._alive = lambda pid: True
         orig_run = subprocess.run
@@ -1555,17 +1732,23 @@ class TestSlugContainmentAndPidStartTime(_RunHarness):
 
         def fake_run(cmd, *a, **k):
             if cmd and cmd[0] == "powershell":
+
                 class _R:
                     returncode = 0
-                    stdout = json.dumps({
-                        "exe": os.path.join(inst, "llama-server.exe"),
-                        "created": "2026-12-29T21:00:00.000Z",  # different start time
-                    })
+                    stdout = json.dumps(
+                        {
+                            "exe": os.path.join(from_dir, "llama-server.exe"),
+                            "created": "2026-12-29T21:00:00.000Z",  # different start time
+                        }
+                    )
+
                 return _R()
             if cmd and cmd[0] == "taskkill":
                 killed.append(cmd)
+
                 class _R2:
                     returncode = 0
+
                 return _R2()
             return orig_run(cmd, *a, **k)
 
@@ -1574,6 +1757,560 @@ class TestSlugContainmentAndPidStartTime(_RunHarness):
         self.assertEqual(killed, [], "recycled PID with mismatched CreationDate must NOT be killed")
         e2 = provision._ledger_load()[iid]
         self.assertEqual(e2["state"], "stop-failed")
+
+
+# ---------------------------------------------------------------- WS08 R2: --from teardown, taskkill, KeyboardInterrupt, locking
+class TestFromTeardownInterruptAndLedgerLocking(_RunHarness):
+    """Covers [e7fcb006]: --from teardown identity matching, taskkill timeout/OSError guards,
+    KeyboardInterrupt BaseException rollback, and concurrent _ledger_put locking."""
+
+    def test_from_launch_records_engine_dir_and_teardown_reaches_rolled_back(self):
+        import subprocess
+
+        from_dir = os.path.join(self.td, "reused-llama")
+        os.makedirs(from_dir, exist_ok=True)
+        keep_file = os.path.join(from_dir, "llama-server.exe")
+        with open(keep_file, "wb") as f:
+            f.write(b"MZ")
+
+        self._patch_no_vram()
+        self._patch_port_free(free=True)
+        self._patch_server_present(from_dir)
+        self._patch_popen(poll_returns=None)
+        self._patch_urlopen(health_ok=True, completion={"tokens_predicted": 256})
+        self.addCleanup(setattr, provision, "_process_start_time", provision._process_start_time)
+        provision._process_start_time = lambda pid: "2026-12-29T22:00:00.000000Z"
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            provision.run(
+                self.rec("llama-main"), fake_rig(), execute=True, model="Qwen3-4B", port=8080, from_dir=from_dir
+            )
+
+        d = provision._ledger_load()
+        iid = next(iter(d))
+        inst = d[iid]["inst_dir"]
+        stop_comp = [c for c in d[iid]["compensators"] if c["kind"] == "stop"][0]
+        self.assertEqual(stop_comp["engine_dir"], from_dir)
+        self.assertEqual(stop_comp["exe_path"], os.path.join(from_dir, "llama-server.exe"))
+
+        self.addCleanup(setattr, provision, "_alive", provision._alive)
+        provision._alive = lambda pid: True
+        orig_run = subprocess.run
+        self.addCleanup(setattr, subprocess, "run", orig_run)
+        killed = []
+
+        def fake_run(cmd, *a, **k):
+            if cmd and cmd[0] == "powershell":
+                return type(
+                    "_R",
+                    (),
+                    {
+                        "returncode": 0,
+                        "stdout": json.dumps(
+                            {
+                                "exe": os.path.join(from_dir, "llama-server.exe"),
+                                "created": "2026-12-29T22:00:00.000Z",
+                            }
+                        ),
+                    },
+                )()
+            if cmd and cmd[0] == "taskkill":
+                self.assertIn("timeout", k)
+                killed.append(int(cmd[cmd.index("/PID") + 1]))
+                return type("_R2", (), {"returncode": 0})()
+            return orig_run(cmd, *a, **k)
+
+        subprocess.run = fake_run
+        with contextlib.redirect_stdout(io.StringIO()):
+            provision.compensate(iid)
+
+        self.assertEqual(killed, [5151])
+        self.assertEqual(provision._ledger_load()[iid]["state"], "rolled-back")
+        self.assertFalse(os.path.exists(inst), "inst_dir must be removed after clean stop")
+        self.assertTrue(os.path.exists(keep_file), "reused --from engine_dir must NOT be deleted")
+
+    def test_legacy_ledger_without_engine_dir_falls_back_to_inst_dir(self):
+        import subprocess
+
+        inst = os.path.join(provision.ER_ROOT, "instances", "llama-main-legacy")
+        os.makedirs(inst, exist_ok=True)
+        provision._ledger_put(
+            "legacy",
+            {
+                "recipe": "llama-main",
+                "instance_id": "legacy",
+                "inst_dir": inst,
+                "state": "ready",
+                "compensators": [
+                    {"kind": "rmtree", "path": inst},
+                    {"kind": "stop", "pid": 7777, "port": 8080},
+                ],
+            },
+        )
+        seen_roots = []
+        self.addCleanup(setattr, provision, "_alive", provision._alive)
+        self.addCleanup(setattr, provision, "_exe_under", provision._exe_under)
+        provision._alive = lambda pid: True
+        provision._exe_under = lambda pid, root: seen_roots.append(root) or True
+        orig_run = subprocess.run
+        self.addCleanup(setattr, subprocess, "run", orig_run)
+        subprocess.run = lambda cmd, *a, **k: type("_R", (), {"returncode": 0})()
+        with contextlib.redirect_stdout(io.StringIO()):
+            provision.compensate("legacy")
+        self.assertEqual(seen_roots, [inst])
+        self.assertEqual(provision._ledger_load()["legacy"]["state"], "rolled-back")
+
+    def test_taskkill_timeout_and_oserror_record_stop_failed_and_keep_inst_dir(self):
+        import subprocess
+
+        for label, exc in (
+            ("timeout", subprocess.TimeoutExpired(cmd=["taskkill"], timeout=15)),
+            ("oserror", FileNotFoundError("taskkill missing")),
+        ):
+            with self.subTest(case=label):
+                inst = os.path.join(provision.ER_ROOT, "instances", f"llama-main-{label}")
+                os.makedirs(inst, exist_ok=True)
+                iid = f"tk-{label}"
+                provision._ledger_put(
+                    iid,
+                    {
+                        "recipe": "llama-main",
+                        "instance_id": iid,
+                        "inst_dir": inst,
+                        "state": "ready",
+                        "compensators": [
+                            {"kind": "rmtree", "path": inst},
+                            {"kind": "stop", "pid": 8888, "port": 8080, "engine_dir": inst},
+                        ],
+                    },
+                )
+                self.addCleanup(setattr, provision, "_alive", provision._alive)
+                self.addCleanup(setattr, provision, "_exe_under", provision._exe_under)
+                provision._alive = lambda pid: True
+                provision._exe_under = lambda pid, root: True
+                orig_run = subprocess.run
+                self.addCleanup(setattr, subprocess, "run", orig_run)
+
+                def boom(cmd, *a, _exc=exc, **k):
+                    if cmd and cmd[0] == "taskkill":
+                        raise _exc
+                    return orig_run(cmd, *a, **k)
+
+                subprocess.run = boom
+                with contextlib.redirect_stdout(io.StringIO()):
+                    provision.compensate(iid)
+                e = provision._ledger_load()[iid]
+                self.assertEqual(e["state"], "stop-failed")
+                self.assertIn("taskkill", e.get("rollback_error", ""))
+                self.assertTrue(os.path.isdir(inst), "inst_dir must stay intact when taskkill errors")
+
+    def test_keyboard_interrupt_in_probe_logs_andon_and_compensates(self):
+        import subprocess
+
+        from_dir = os.path.join(self.td, "engine-ki")
+        os.makedirs(from_dir, exist_ok=True)
+        self._patch_no_vram()
+        self._patch_port_free(free=True)
+        self._patch_server_present(from_dir)
+        self._patch_popen(poll_returns=None)
+        self.addCleanup(setattr, provision, "_process_start_time", provision._process_start_time)
+        self.addCleanup(setattr, provision, "_alive", provision._alive)
+        self.addCleanup(setattr, provision, "_exe_under", provision._exe_under)
+        provision._process_start_time = lambda pid: "2026-12-29T22:10:00.000000Z"
+        provision._alive = lambda pid: True
+        provision._exe_under = lambda pid, root, started=None: root == from_dir
+
+        orig_run = subprocess.run
+        self.addCleanup(setattr, subprocess, "run", orig_run)
+        killed = []
+        subprocess.run = lambda cmd, *a, **k: killed.append(cmd) or type("_R", (), {"returncode": 0})()
+
+        orig_probe = providers.NativeWinCompile.probe
+        self.addCleanup(setattr, providers.NativeWinCompile, "probe", orig_probe)
+        providers.NativeWinCompile.probe = lambda *a, **k: (_ for _ in ()).throw(KeyboardInterrupt())
+
+        logged = []
+        orig_log = provision._run_log
+        self.addCleanup(setattr, provision, "_run_log", orig_log)
+        provision._run_log = lambda inst_dir, line: (logged.append(line), orig_log(inst_dir, line))[1]
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                provision.run(
+                    self.rec("llama-main"), fake_rig(), execute=True, model="Qwen3-4B", port=8080, from_dir=from_dir
+                )
+        self.assertEqual(cm.exception.code, 2)
+        self.assertTrue(any("[ANDON]" in line and "KeyboardInterrupt" in line for line in logged))
+        self.assertEqual(len(killed), 1)
+        d = provision._ledger_load()
+        iid = next(iter(d))
+        self.assertEqual(d[iid]["state"], "rolled-back")
+
+    def test_system_exit_is_reraised_untouched(self):
+        from_dir = os.path.join(self.td, "engine-se")
+        os.makedirs(from_dir, exist_ok=True)
+        self._patch_port_free(free=True)
+        self._patch_server_present(from_dir)
+        self._patch_popen(poll_returns=None)
+        orig_probe = providers.NativeWinCompile.probe
+        self.addCleanup(setattr, providers.NativeWinCompile, "probe", orig_probe)
+        providers.NativeWinCompile.probe = lambda *a, **k: (_ for _ in ()).throw(SystemExit(7))
+        with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                provision.run(
+                    self.rec("llama-main"), fake_rig(), execute=True, model="Qwen3-4B", port=8080, from_dir=from_dir
+                )
+        self.assertEqual(cm.exception.code, 7)
+
+    def test_concurrent_ledger_put_preserves_all_entries_and_leaves_no_tmp(self):
+        import concurrent.futures
+
+        n = 16
+
+        def writer(i: int):
+            provision._ledger_put(f"inst-{i:02d}", {"state": "ready", "seq": i, "compensators": []})
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(writer, range(n)))
+
+        d = provision._ledger_load()
+        self.assertEqual(len(d), n, f"expected {n} entries, got {len(d)}")
+        for i in range(n):
+            self.assertEqual(d[f"inst-{i:02d}"]["seq"], i)
+        leftovers = [f for f in os.listdir(provision.ER_ROOT) if f.endswith(".tmp")]
+        self.assertEqual(leftovers, [], f"leftover temp files found: {leftovers}")
+
+    def test_ledger_save_cleans_up_temp_file_on_replace_error(self):
+        orig_replace = os.replace
+        self.addCleanup(setattr, os, "replace", orig_replace)
+
+        def boom(src, dst):
+            raise OSError("simulated replace failure")
+
+        os.replace = boom
+        with self.assertRaises(OSError):
+            provision._ledger_save({"a": {"state": "ready"}})
+        leftovers = [f for f in os.listdir(provision.ER_ROOT) if f.endswith(".tmp")]
+        self.assertEqual(leftovers, [])
+
+
+# ---------------------------------------------------------------- WS08 R2: downloader hardening, archives, probe, CLI
+class TestDownloadHardeningArchivesAndProbe(_RunHarness):
+    """Covers [14b78aad], [d63bc657], and [fa97fb7f] executor error paths."""
+
+    def test_download_rejects_disallowed_schemes_and_malformed_sha(self):
+        dest = os.path.join(provision.ER_ROOT, "cache", "bad.zip")
+        for bad_url in (
+            "file:///etc/passwd",
+            "http://example.invalid/a.zip",
+            "ftp://example.invalid/a.zip",
+            "/local/path",
+        ):
+            with self.assertRaises(RuntimeError) as cm:
+                provision._download(bad_url, dest, None)
+            self.assertIn("https://", str(cm.exception))
+        with self.assertRaises(RuntimeError) as cm2:
+            provision._download("https://example.invalid/a.zip", dest, "../../escape")
+        self.assertIn("invalid sha256", str(cm2.exception))
+
+    def test_download_enforces_max_size_header_and_stream_and_timeout(self):
+        import urllib.request
+
+        dest = os.path.join(provision.ER_ROOT, "cache", "big.zip")
+        self.addCleanup(setattr, provision, "_MAX_DOWNLOAD_BYTES", provision._MAX_DOWNLOAD_BYTES)
+        provision._MAX_DOWNLOAD_BYTES = 16
+        orig = urllib.request.urlopen
+        self.addCleanup(setattr, urllib.request, "urlopen", orig)
+
+        # 1) Content-Length exceeds cap
+        class _HdrResp:
+            headers = {"Content-Length": "999"}
+
+            def read(self, n=-1):
+                return b""
+
+            def close(self):
+                pass
+
+        urllib.request.urlopen = lambda url, timeout=None: _HdrResp()
+        with self.assertRaises(RuntimeError) as cm:
+            provision._download("https://example.invalid/big.zip", dest, None)
+        self.assertIn("max size limit", str(cm.exception))
+        self.assertFalse(os.path.exists(dest + ".part"))
+
+        # 2) Stream exceeds cap without Content-Length
+        class _StreamResp:
+            headers = {}
+
+            def __init__(self):
+                self._buf = io.BytesIO(b"x" * 32)
+
+            def read(self, n=-1):
+                return self._buf.read(n)
+
+            def close(self):
+                pass
+
+        urllib.request.urlopen = lambda url, timeout=None: _StreamResp()
+        with self.assertRaises(RuntimeError) as cm2:
+            provision._download("https://example.invalid/big.zip", dest, None)
+        self.assertIn("max size limit", str(cm2.exception))
+        self.assertFalse(os.path.exists(dest))
+        self.assertFalse(os.path.exists(dest + ".part"))
+
+        # 3) Timeout is forwarded and cleans up .part
+        seen_timeouts = []
+
+        def timeout_open(url, timeout=None):
+            seen_timeouts.append(timeout)
+            raise TimeoutError("timed out")
+
+        urllib.request.urlopen = timeout_open
+        with self.assertRaises(TimeoutError):
+            provision._download("https://example.invalid/slow.zip", dest, None)
+        self.assertEqual(seen_timeouts, [provision._DOWNLOAD_TIMEOUT])
+        self.assertFalse(os.path.exists(dest + ".part"))
+
+    def test_vendor_targets_sanitizes_malformed_sha_cache_key(self):
+        rec = self.rec("llama-main")
+        rec.artifacts = [
+            R.Artifact(
+                kind="release-asset",
+                ref="https://example.invalid/a.zip",
+                sha256="../../evil",
+                store_expect="index",
+                resolvable_ok=1,
+            )
+        ]
+        targets = provision._vendor_targets(rec)
+        _, vpath, _ = targets[0]
+        cache_dir = os.path.realpath(os.path.join(provision.ER_ROOT, "artifact-cache"))
+        self.assertEqual(os.path.commonpath([cache_dir, os.path.realpath(vpath)]), cache_dir)
+        self.assertNotIn("..", os.path.basename(vpath))
+
+    def test_materialize_query_string_zip_targz_and_unsupported_7z(self):
+        import tarfile
+        import zipfile
+
+        prov = providers.NativeWinCompile()
+        rig = fake_rig()
+        rec = self.rec("llama-main")
+
+        # 1) .zip with query string
+        zpath = os.path.join(self.td, "src.zip")
+        with zipfile.ZipFile(zpath, "w") as zf:
+            zf.writestr("bin/llama-server.exe", b"MZ")
+        self.addCleanup(setattr, provision, "_download", provision._download)
+        import shutil
+
+        provision._download = lambda ref, dest, sha: (
+            os.makedirs(os.path.dirname(dest), exist_ok=True),
+            shutil.copyfile(zpath, dest),
+            "a" * 64,
+        )[-1]
+        rec.artifacts = [
+            R.Artifact(
+                kind="release-asset",
+                ref="https://example.invalid/llama.zip?sig=1",
+                sha256="a" * 64,
+                store_expect="index",
+                resolvable_ok=1,
+            )
+        ]
+        inst_zip = os.path.join(provision.ER_ROOT, "instances", "llama-main-qzip")
+        os.makedirs(inst_zip, exist_ok=True)
+        prov.materialize(rec, rig, inst_zip, from_dir=None, update=lambda **k: None)
+        self.assertTrue(os.path.exists(os.path.join(inst_zip, "bin", "llama-server.exe")))
+
+        # 2) .tar.gz with query string
+        tpath = os.path.join(self.td, "src.tar.gz")
+        with tarfile.open(tpath, "w:gz") as tf:
+            info = tarfile.TarInfo("bin/llama-server.exe")
+            payload = b"MZ-tar"
+            info.size = len(payload)
+            tf.addfile(info, io.BytesIO(payload))
+        provision._download = lambda ref, dest, sha: (
+            os.makedirs(os.path.dirname(dest), exist_ok=True),
+            shutil.copyfile(tpath, dest),
+            "b" * 64,
+        )[-1]
+        rec.artifacts = [
+            R.Artifact(
+                kind="release-asset",
+                ref="https://example.invalid/llama.tar.gz?dl=1",
+                sha256="b" * 64,
+                store_expect="index",
+                resolvable_ok=1,
+            )
+        ]
+        inst_tar = os.path.join(provision.ER_ROOT, "instances", "llama-main-qtar")
+        os.makedirs(inst_tar, exist_ok=True)
+        prov.materialize(rec, rig, inst_tar, from_dir=None, update=lambda **k: None)
+        self.assertTrue(os.path.exists(os.path.join(inst_tar, "bin", "llama-server.exe")))
+
+        # 3) .7z fails with actionable ANDON
+        rec.artifacts = [
+            R.Artifact(
+                kind="release-asset",
+                ref="https://example.invalid/llama.7z",
+                sha256=None,
+                store_expect="index",
+                resolvable_ok=1,
+            )
+        ]
+        with self.assertRaises(RuntimeError) as cm:
+            prov.materialize(rec, rig, inst_tar, from_dir=None, update=lambda **k: None)
+        self.assertIn("unsupported archive format", str(cm.exception).lower())
+
+    def test_safe_extract_size_and_file_caps_zip_and_targz(self):
+        import tarfile
+        import zipfile
+
+        dest = os.path.join(self.td, "ext")
+        os.makedirs(dest, exist_ok=True)
+        self.addCleanup(setattr, providers, "_MAX_EXTRACT_BYTES", providers._MAX_EXTRACT_BYTES)
+        self.addCleanup(setattr, providers, "_MAX_EXTRACT_FILES", providers._MAX_EXTRACT_FILES)
+
+        # Zip size cap
+        providers._MAX_EXTRACT_BYTES = 10
+        zbig = os.path.join(self.td, "big.zip")
+        with zipfile.ZipFile(zbig, "w") as zf:
+            zf.writestr("a.txt", b"0123456789ABCDEF")
+        with self.assertRaises(RuntimeError) as cm:
+            providers._safe_extract_zip(zbig, dest)
+        self.assertIn("size exceeds limit", str(cm.exception).lower())
+
+        # Tar symlink & traversal & size cap
+        providers._MAX_EXTRACT_BYTES = 1024
+        tlink = os.path.join(self.td, "sym.tar.gz")
+        with tarfile.open(tlink, "w:gz") as tf:
+            ti = tarfile.TarInfo("evil_link")
+            ti.type = tarfile.SYMTYPE
+            ti.linkname = "/etc/passwd"
+            tf.addfile(ti)
+        with self.assertRaises(RuntimeError) as cm2:
+            providers._safe_extract_tar_gz(tlink, dest)
+        self.assertIn("unsafe link", str(cm2.exception).lower())
+
+        ttrav = os.path.join(self.td, "trav.tar.gz")
+        with tarfile.open(ttrav, "w:gz") as tf:
+            ti = tarfile.TarInfo("../escape.txt")
+            ti.size = 3
+            tf.addfile(ti, io.BytesIO(b"bad"))
+        with self.assertRaises(RuntimeError) as cm3:
+            providers._safe_extract_tar_gz(ttrav, dest)
+        self.assertIn("traversal", str(cm3.exception).lower())
+
+    def test_probe_deadline_timeout_and_invalid_json_shapes(self):
+        class _LiveProc:
+            pid = 99
+            stderr = None
+
+            def poll(self):
+                return None
+
+        prov = providers.NativeWinCompile()
+        self._patch_no_vram()
+
+        # 1) Deadline timeout honors _HEALTH_TIMEOUT_S without sleeping 60s
+        self.addCleanup(setattr, providers, "_HEALTH_TIMEOUT_S", providers._HEALTH_TIMEOUT_S)
+        self.addCleanup(setattr, providers, "_HEALTH_POLL_INITIAL_S", providers._HEALTH_POLL_INITIAL_S)
+        providers._HEALTH_TIMEOUT_S = 0.05
+        providers._HEALTH_POLL_INITIAL_S = 0.01
+        self._patch_urlopen(health_ok=False)
+        with self.assertRaises(RuntimeError) as cm:
+            prov.probe(
+                self.rec("llama-main"),
+                fake_rig(),
+                proc=_LiveProc(),
+                model="Qwen3-4B",
+                port=8080,
+                update=lambda **k: None,
+            )
+        self.assertIn("did not become healthy", str(cm.exception))
+
+        # 2) Non-dict JSON response
+        providers._HEALTH_TIMEOUT_S = 5.0
+        self._patch_urlopen(health_ok=True, completion_raw=b"[1, 2, 3]")
+        with self.assertRaises(RuntimeError) as cm2:
+            prov.probe(
+                self.rec("llama-main"),
+                fake_rig(),
+                proc=_LiveProc(),
+                model="Qwen3-4B",
+                port=8080,
+                update=lambda **k: None,
+            )
+        self.assertIn("not an object", str(cm2.exception))
+
+        # 3) Boolean / zero tokens_predicted rejected
+        for bad in (True, 0, -5, "256"):
+            self._patch_urlopen(health_ok=True, completion={"tokens_predicted": bad})
+            with self.assertRaises(RuntimeError) as cm3:
+                prov.probe(
+                    self.rec("llama-main"),
+                    fake_rig(),
+                    proc=_LiveProc(),
+                    model="Qwen3-4B",
+                    port=8080,
+                    update=lambda **k: None,
+                )
+            self.assertIn("invalid tokens_predicted", str(cm3.exception))
+
+    def test_sample_vram_and_cli_subcommands_and_error_guards(self):
+        import shutil
+        import sqlite3
+        import subprocess
+
+        # _sample_vram_gb success, nonzero, exception
+        orig_which = shutil.which
+        orig_run = subprocess.run
+        self.addCleanup(setattr, shutil, "which", orig_which)
+        self.addCleanup(setattr, subprocess, "run", orig_run)
+        shutil.which = lambda name: "/usr/bin/nvidia-smi" if name == "nvidia-smi" else None
+        subprocess.run = lambda *a, **k: type("_R", (), {"returncode": 0, "stdout": "16384\n"})()
+        self.assertEqual(provision._sample_vram_gb(), 16.0)
+        subprocess.run = lambda *a, **k: type("_R", (), {"returncode": 1, "stdout": ""})()
+        self.assertIsNone(provision._sample_vram_gb())
+        subprocess.run = lambda *a, **k: (_ for _ in ()).throw(OSError("boom"))
+        self.assertIsNone(provision._sample_vram_gb())
+
+        # cli status handles missing/None state safely
+        provision._ledger_put("no-state", {"recipe": "llama-main", "compensators": []})
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cli.main(["--db", self.db, "status"])
+        self.assertIn("unknown", buf.getvalue())
+
+        # cli show & rig & provision dry-run & teardown
+        import executor.rig as rigmod
+
+        orig_detect = rigmod.detect
+        self.addCleanup(setattr, rigmod, "detect", orig_detect)
+        rigmod.detect = lambda: fake_rig()
+        for argv, needle in (
+            (["--db", self.db, "rig"], "NVIDIA GeForce RTX 5090"),
+            (["--db", self.db, "show", "llama-main"], "Qwen3-4B"),
+            (["--db", self.db, "provision", "llama-main"], "DRY-RUN"),
+            (["--db", self.db, "teardown", "nonexistent"], "no ledger entry"),
+        ):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                cli.main(argv)
+            self.assertIn(needle, out.getvalue())
+
+        # cli main catches sqlite3.Error and OSError cleanly with exit 1
+        orig_list = cli.cmd_list
+        self.addCleanup(setattr, cli, "cmd_list", orig_list)
+        for exc in (sqlite3.DatabaseError("db locked"), OSError("io err")):
+            cli.cmd_list = lambda args, _e=exc: (_ for _ in ()).throw(_e)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                with self.assertRaises(SystemExit) as cm:
+                    cli.main(["--db", self.db, "list"])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertIn("er: error:", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
 
 
 if __name__ == "__main__":

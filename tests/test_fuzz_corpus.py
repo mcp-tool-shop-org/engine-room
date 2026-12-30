@@ -1,4 +1,5 @@
 """Deterministic corpus and security regression tests for engine-room fuzz targets."""
+
 from __future__ import annotations
 
 import hashlib
@@ -72,7 +73,7 @@ class TestSecurityAndResourceFixes(unittest.TestCase):
             with zipfile.ZipFile(bad_link, "w") as z:
                 zi = zipfile.ZipInfo("sym")
                 zi.create_system = 3  # Unix
-                zi.external_attr = (0o120777 << 16)
+                zi.external_attr = 0o120777 << 16
                 z.writestr(zi, b"/etc/passwd")
             with self.assertRaises(RuntimeError) as cm3:
                 providers._safe_extract_zip(bad_link, dest)

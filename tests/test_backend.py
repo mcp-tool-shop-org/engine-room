@@ -6,6 +6,7 @@ never edited. Run from the repo root:
 
     python -m unittest tests.test_backend -v
 """
+
 from __future__ import annotations
 import os
 import tempfile
@@ -41,8 +42,7 @@ class TestCudaConflictAndon(unittest.TestCase):
         res = resolvemod.resolve(self.recipe, rig)
         chk = _check_for(res, "cuda_toolkit>=13")
         self.assertIsNotNone(chk, "conflicts_when cuda>=13 check did not run")
-        self.assertNotEqual(chk.status, "pass",
-                            f"CUDA-13 runtime must not pass the conflict (got {chk.status})")
+        self.assertNotEqual(chk.status, "pass", f"CUDA-13 runtime must not pass the conflict (got {chk.status})")
         self.assertEqual(chk.status, "halt", f"expected halt, got {chk.status}: {chk.detail}")
         self.assertFalse(res.ok, "resolve must not be ok when the CUDA-13 conflict fires")
 
@@ -53,8 +53,7 @@ class TestCudaConflictAndon(unittest.TestCase):
         res = resolvemod.resolve(self.recipe, rig)
         chk = _check_for(res, "cuda_toolkit>=13")
         self.assertIsNotNone(chk)
-        self.assertNotEqual(chk.status, "pass",
-                            "unknown CUDA must not silently pass a conflicts_when check")
+        self.assertNotEqual(chk.status, "pass", "unknown CUDA must not silently pass a conflicts_when check")
 
     def test_clean_cuda12_runtime_passes(self):
         """INVARIANT: a known-good CUDA 12.x runtime clears the >=13 conflict (no false halt)."""
@@ -120,8 +119,7 @@ class TestGpuArchThreshold(unittest.TestCase):
         res = resolvemod.resolve(recipe, rig)
         chk = _check_for(res, "gpu_arch")
         self.assertIsNotNone(chk, "gpu_arch capability check did not run")
-        self.assertNotEqual(chk.status, "pass",
-                            f"sm_130 floor must not pass on sm_120 rig; got {chk.status}")
+        self.assertNotEqual(chk.status, "pass", f"sm_130 floor must not pass on sm_120 rig; got {chk.status}")
 
     def test_met_floor_passes(self):
         """INVARIANT: 'gpu_arch>=sm_120' passes on an sm_120 rig (the floor is met)."""
@@ -184,8 +182,9 @@ class TestWsl2DefectFloorEvaluation(unittest.TestCase):
         res = resolvemod.resolve(self.recipe, rig)
         chk = _check_for(res, "wsl2>=2.7")
         self.assertIsNotNone(chk, "defect_floor wsl2>=2.7 check did not run")
-        self.assertNotEqual(chk.status, "pass",
-                            f"unknown wsl2 must not silently pass the defect_floor; got {chk.status}")
+        self.assertNotEqual(
+            chk.status, "pass", f"unknown wsl2 must not silently pass the defect_floor; got {chk.status}"
+        )
         self.assertEqual(chk.status, "warn", f"expected warn, got {chk.status}: {chk.detail}")
         self.assertTrue(res.ok, "an unknown wsl2 warn is non-blocking — resolve should still be ok")
 
@@ -267,8 +266,7 @@ class TestUnmappedExprNote(unittest.TestCase):
         res = resolvemod.resolve(self.recipe, rig)
         chk = _check_for(res, "torch_cuda==cu130")
         self.assertIsNotNone(chk, "the unmapped requires_when constraint check did not run")
-        self.assertEqual(chk.status, "note",
-                         f"unmapped expr must be 'note'; got {chk.status}: {chk.detail}")
+        self.assertEqual(chk.status, "note", f"unmapped expr must be 'note'; got {chk.status}: {chk.detail}")
         self.assertNotEqual(chk.status, "deferred", "an unmapped expr must NOT masquerade as a deferred re-check")
         self.assertNotEqual(chk.status, "pass", "an unmapped expr must NOT silently pass")
 
@@ -295,8 +293,7 @@ class TestConstraintDispatchTable(unittest.TestCase):
         The split must keep this distinct from the no-handler case."""
         c = Constraint(ctype="abi_equal", expr="abi(a)==abi(b)", reason=None)
         chk = resolvemod._eval_constraint(c, fake_rig())
-        self.assertEqual(chk.status, "deferred",
-                         f"abi_equal is a deliberate punt -> deferred; got {chk.status}")
+        self.assertEqual(chk.status, "deferred", f"abi_equal is a deliberate punt -> deferred; got {chk.status}")
 
     def test_unknown_conflicts_when_fallthrough_is_note_not_halt(self):
         """INVARIANT: a conflicts_when expr with NO matching handler falls through to 'note',
@@ -304,8 +301,9 @@ class TestConstraintDispatchTable(unittest.TestCase):
         evaluator does not model. 'note' is the legible signal instead."""
         c = Constraint(ctype="conflicts_when", expr="rocm>=6.0", reason="AMD path not modeled")
         chk = resolvemod._eval_constraint(c, fake_rig())
-        self.assertEqual(chk.status, "note",
-                         f"unmodeled conflicts_when must be 'note', not a false halt; got {chk.status}")
+        self.assertEqual(
+            chk.status, "note", f"unmodeled conflicts_when must be 'note', not a false halt; got {chk.status}"
+        )
         self.assertNotEqual(chk.status, "halt", "an unmodeled conflicts_when must NOT false-halt")
 
     def test_registered_handler_still_dispatches(self):
@@ -314,8 +312,9 @@ class TestConstraintDispatchTable(unittest.TestCase):
         proving the table dispatches, not just the fall-through."""
         c = Constraint(ctype="capability", expr="gpu_arch>=sm_120", reason=None)
         chk = resolvemod._eval_constraint(c, fake_rig(sm="sm_120"))
-        self.assertEqual(chk.status, "pass",
-                         f"registered gpu_arch handler should dispatch -> pass; got {chk.status}: {chk.detail}")
+        self.assertEqual(
+            chk.status, "pass", f"registered gpu_arch handler should dispatch -> pass; got {chk.status}: {chk.detail}"
+        )
 
     def test_new_handler_is_one_line_registration(self):
         """INVARIANT (extensibility): the registry is the single extension point. Registering a
@@ -324,8 +323,10 @@ class TestConstraintDispatchTable(unittest.TestCase):
         c = Constraint(ctype="requires_when", expr="torch_cuda==cu130", reason=None)
         # before registration: falls through to 'note'
         self.assertEqual(resolvemod._eval_constraint(c, fake_rig()).status, "note")
+
         def sentinel(cc, rig):
             return resolvemod.Check(cc.expr, "pass", "handled by test handler")
+
         resolvemod._HANDLERS.append((lambda cc: "torch_cuda==cu130" in cc.expr, sentinel))
         try:
             chk = resolvemod._eval_constraint(c, fake_rig())
@@ -377,8 +378,7 @@ class TestSmTableBlackwellSkus(unittest.TestCase):
         self.assertEqual(rigmod._sm_for("NVIDIA GeForce RTX 5070"), "sm_120")
 
     def test_5070_ti_and_5060_family_are_sm_120(self):
-        for name in ("NVIDIA GeForce RTX 5070 Ti", "NVIDIA GeForce RTX 5060",
-                     "NVIDIA GeForce RTX 5060 Ti"):
+        for name in ("NVIDIA GeForce RTX 5070 Ti", "NVIDIA GeForce RTX 5060", "NVIDIA GeForce RTX 5060 Ti"):
             self.assertEqual(rigmod._sm_for(name), "sm_120", f"{name} should map to sm_120")
 
     def test_existing_5090_5080_still_sm_120(self):
@@ -401,6 +401,7 @@ class TestRecipesBulkQueries(unittest.TestCase):
         self.db = build_min_db(os.path.join(self.td.name, "min.db"))
         # Add a non-executable recipe + a technique row to verify executable_only and all 5 child tables.
         import sqlite3
+
         con = sqlite3.connect(self.db)
         try:
             con.execute(
@@ -419,6 +420,7 @@ class TestRecipesBulkQueries(unittest.TestCase):
 
     def _trace_db(self):
         from executor import recipes as R
+
         orig_conn = R._conn
         stats = {"connections": 0, "queries": []}
 
@@ -434,6 +436,7 @@ class TestRecipesBulkQueries(unittest.TestCase):
 
     def test_list_recipe_summaries_single_connection_and_query(self):
         from executor import recipes as R
+
         stats = self._trace_db()
         summaries = R.list_recipe_summaries(self.db, executable_only=True)
         self.assertEqual(stats["connections"], 1)
@@ -456,6 +459,7 @@ class TestRecipesBulkQueries(unittest.TestCase):
         import contextlib
         import io
         from executor import cli
+
         stats = self._trace_db()
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -480,6 +484,7 @@ class TestRecipesBulkQueries(unittest.TestCase):
 
     def test_list_recipes_bulk_queries_and_field_parity(self):
         from executor import recipes as R
+
         stats = self._trace_db()
         bulk = R.list_recipes(self.db, executable_only=True)
         self.assertEqual(stats["connections"], 1)
@@ -499,6 +504,7 @@ class TestRecipesBulkQueries(unittest.TestCase):
     def test_empty_catalog_and_missing_db(self):
         import sqlite3
         from executor import recipes as R
+
         empty_db = os.path.join(self.td.name, "empty.db")
         build_min_db(empty_db)
         con = sqlite3.connect(empty_db)
@@ -532,6 +538,7 @@ class TestRigParallelAndXmlProbe(unittest.TestCase):
 
     def test_detect_runs_three_probes_concurrently(self):
         import threading
+
         barrier = threading.Barrier(3, timeout=2.0)
 
         def p_smi():
@@ -561,6 +568,7 @@ class TestRigParallelAndXmlProbe(unittest.TestCase):
 
     def test_detect_isolates_timeout_and_exceptions_per_probe(self):
         import threading
+
         release = threading.Event()
         self.addCleanup(release.set)
         self.addCleanup(setattr, rigmod, "_PROBE_TIMEOUT", rigmod._PROBE_TIMEOUT)
@@ -569,7 +577,12 @@ class TestRigParallelAndXmlProbe(unittest.TestCase):
         self.addCleanup(setattr, rigmod, "_wsl2_version", rigmod._wsl2_version)
 
         rigmod._PROBE_TIMEOUT = 0.05
-        rigmod._nvidia_smi = lambda: {"gpu": "NVIDIA GeForce RTX 5090", "vram_gb": 31.8, "driver": "610.47", "cuda_runtime": "13.3"}
+        rigmod._nvidia_smi = lambda: {
+            "gpu": "NVIDIA GeForce RTX 5090",
+            "vram_gb": 31.8,
+            "driver": "610.47",
+            "cuda_runtime": "13.3",
+        }
         rigmod._cuda_toolkit = lambda: (_ for _ in ()).throw(RuntimeError("nvcc crashed"))
         rigmod._wsl2_version = lambda: release.wait(timeout=5.0) and "2.7.3.0"
 
@@ -582,17 +595,18 @@ class TestRigParallelAndXmlProbe(unittest.TestCase):
     def test_nvidia_smi_single_xml_invocation_comma_name_and_na_vram(self):
         import shutil
         import subprocess
+
         xml_comma = (
             '<?xml version="1.0" ?>\n'
             '<!DOCTYPE nvidia_smi_log SYSTEM "nvsmi_device_v12.dtd">\n'
-            '<nvidia_smi_log>\n'
-            '  <driver_version>580.00</driver_version>\n'
-            '  <cuda_version>12.8</cuda_version>\n'
+            "<nvidia_smi_log>\n"
+            "  <driver_version>580.00</driver_version>\n"
+            "  <cuda_version>12.8</cuda_version>\n"
             '  <gpu id="0">\n'
-            '    <product_name>NVIDIA RTX 5000, Ada Generation</product_name>\n'
-            '    <fb_memory_usage><total>32760 MiB</total></fb_memory_usage>\n'
-            '  </gpu>\n'
-            '</nvidia_smi_log>\n'
+            "    <product_name>NVIDIA RTX 5000, Ada Generation</product_name>\n"
+            "    <fb_memory_usage><total>32760 MiB</total></fb_memory_usage>\n"
+            "  </gpu>\n"
+            "</nvidia_smi_log>\n"
         )
         calls = []
         self.addCleanup(setattr, shutil, "which", shutil.which)
@@ -601,9 +615,11 @@ class TestRigParallelAndXmlProbe(unittest.TestCase):
 
         def fake_run(cmd, *a, **k):
             calls.append(cmd)
+
             class _R:
                 returncode = 0
                 stdout = xml_comma
+
             return _R()
 
         subprocess.run = fake_run
@@ -617,12 +633,12 @@ class TestRigParallelAndXmlProbe(unittest.TestCase):
 
         # N/A VRAM and GiB unit checks
         xml_na = (
-            '<nvidia_smi_log>'
-            '<driver_version>610.47</driver_version>'
-            '<cuda_version>13.3</cuda_version>'
-            '<gpu><product_name>NVIDIA GeForce RTX 5090</product_name>'
-            '<fb_memory_usage><total>N/A</total></fb_memory_usage></gpu>'
-            '</nvidia_smi_log>'
+            "<nvidia_smi_log>"
+            "<driver_version>610.47</driver_version>"
+            "<cuda_version>13.3</cuda_version>"
+            "<gpu><product_name>NVIDIA GeForce RTX 5090</product_name>"
+            "<fb_memory_usage><total>N/A</total></fb_memory_usage></gpu>"
+            "</nvidia_smi_log>"
         )
         parsed_na = rigmod._parse_smi_xml(xml_na)
         self.assertEqual(parsed_na["gpu"], "NVIDIA GeForce RTX 5090")
@@ -632,6 +648,7 @@ class TestRigParallelAndXmlProbe(unittest.TestCase):
     def test_nvidia_smi_malformed_xml_falls_back_to_csv_and_header(self):
         import shutil
         import subprocess
+
         calls = []
         self.addCleanup(setattr, shutil, "which", shutil.which)
         self.addCleanup(setattr, subprocess, "run", subprocess.run)
@@ -639,9 +656,11 @@ class TestRigParallelAndXmlProbe(unittest.TestCase):
 
         def fake_run(cmd, *a, **k):
             calls.append(cmd)
+
             class _R:
                 returncode = 0
                 stdout = ""
+
             if cmd[1:] == ["-q", "-x"]:
                 _R.stdout = "<nvidia_smi_log><broken"
             elif "--query-gpu=name,memory.total,driver_version" in cmd:
@@ -663,9 +682,11 @@ class TestRigParallelAndXmlProbe(unittest.TestCase):
 
         def fake_run_nonzero(cmd, *a, **k):
             calls.append(cmd)
+
             class _R:
                 returncode = 0
                 stdout = ""
+
             if cmd[1:] == ["-q", "-x"]:
                 _R.returncode = 2
                 _R.stdout = ""
@@ -680,6 +701,85 @@ class TestRigParallelAndXmlProbe(unittest.TestCase):
         self.assertEqual(len(calls), 3)
         self.assertEqual(res2["gpu"], "NVIDIA GeForce RTX 5090")
         self.assertEqual(res2["cuda_runtime"], "13.3")
+
+
+class TestRigProbesRecipesUriAndProviderContract(unittest.TestCase):
+    """Covers [fa97fb7f] and [930defc7] probe returncode/logging, URI encoding, and Provider.probe."""
+
+    def test_cuda_toolkit_and_wsl2_check_returncode_and_log_warnings(self):
+        import shutil
+        import subprocess
+
+        self.addCleanup(setattr, shutil, "which", shutil.which)
+        self.addCleanup(setattr, subprocess, "run", subprocess.run)
+
+        shutil.which = lambda name: f"/usr/bin/{name}" if name in ("nvcc", "wsl") else None
+
+        # Non-zero exit -> None (even if stdout contains a version string)
+        subprocess.run = lambda *a, **k: type(
+            "_R",
+            (),
+            {
+                "returncode": 1,
+                "stdout": "release 12.8",
+            },
+        )()
+        with self.assertLogs("executor.rig", level="WARNING"):
+            self.assertIsNone(rigmod._cuda_toolkit())
+
+        subprocess.run = lambda *a, **k: type(
+            "_R",
+            (),
+            {
+                "returncode": 1,
+                "stdout": "WSL version: 2.7.3.0\n".encode("utf-16-le"),
+            },
+        )()
+        with self.assertLogs("executor.rig", level="WARNING"):
+            self.assertIsNone(rigmod._wsl2_version())
+
+        # Success rc == 0 -> parsed value
+        subprocess.run = lambda *a, **k: type(
+            "_R",
+            (),
+            {
+                "returncode": 0,
+                "stdout": "Cuda compilation tools, release 12.8, V12.8.61",
+            },
+        )()
+        self.assertEqual(rigmod._cuda_toolkit(), "12.8")
+
+        subprocess.run = lambda *a, **k: type(
+            "_R",
+            (),
+            {
+                "returncode": 0,
+                "stdout": "WSL version: 2.7.3.0\n".encode("utf-16-le"),
+            },
+        )()
+        self.assertEqual(rigmod._wsl2_version(), "2.7.3.0")
+
+        # Exception -> None with warning
+        subprocess.run = lambda *a, **k: (_ for _ in ()).throw(OSError("spawn failed"))
+        with self.assertLogs("executor.rig", level="WARNING"):
+            self.assertIsNone(rigmod._cuda_toolkit())
+        with self.assertLogs("executor.rig", level="WARNING"):
+            self.assertIsNone(rigmod._wsl2_version())
+
+    def test_recipes_conn_handles_hash_and_spaces_in_db_path(self):
+        with tempfile.TemporaryDirectory(prefix="er db #1 ") as td:
+            db = build_min_db(os.path.join(td, "engines #v1.db"))
+            rec = load_recipe("llama-main", db)
+            self.assertIsNotNone(rec)
+            self.assertEqual(rec.slug, "llama-main")
+
+    def test_base_provider_probe_signature_includes_inst_dir(self):
+        import inspect
+        from executor import providers
+
+        sig = inspect.signature(providers.Provider.probe)
+        self.assertIn("inst_dir", sig.parameters)
+        self.assertIsNone(sig.parameters["inst_dir"].default)
 
 
 if __name__ == "__main__":

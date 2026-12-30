@@ -22,6 +22,7 @@ Two helpers the per-domain test modules build on:
       A Blackwell-default Rig you can override per-field, so resolve()/provider tests don't
       shell out to nvidia-smi.
 """
+
 from __future__ import annotations
 import os
 import sqlite3
@@ -79,14 +80,19 @@ def build_min_db(path: str) -> str:
                    measured_axis,summary,body,verified,executable)
                    VALUES (1,'llama-main','llama.cpp main','llama.cpp',1,'launchable-server',
                    'native-win-compile','tok_s','llama.cpp native serve','',1,1)""")
-    cur.executemany("""INSERT INTO recipe_baselines(recipe_id,model_name,axis,bound_dir,value,unit,compat_band)
-                       VALUES (?,?,?,?,?,?,?)""", [
-        (1, 'Qwen3-4B',       'tok_s', 'lower', 286.0, 'tok/s', 'driver>=R570; cuda 12.8; sm_120'),
-        (1, 'Qwen3-30B-A3B',  'tok_s', 'lower', 334.0, 'tok/s', 'driver>=R570; cuda 12.8; sm_120'),
-    ])
-    cur.execute("""INSERT INTO recipe_artifacts(recipe_id,kind,ref,sha256,store_expect,resolvable_ok)
+    cur.executemany(
+        """INSERT INTO recipe_baselines(recipe_id,model_name,axis,bound_dir,value,unit,compat_band)
+                       VALUES (?,?,?,?,?,?,?)""",
+        [
+            (1, "Qwen3-4B", "tok_s", "lower", 286.0, "tok/s", "driver>=R570; cuda 12.8; sm_120"),
+            (1, "Qwen3-30B-A3B", "tok_s", "lower", 334.0, "tok/s", "driver>=R570; cuda 12.8; sm_120"),
+        ],
+    )
+    cur.execute(
+        """INSERT INTO recipe_artifacts(recipe_id,kind,ref,sha256,store_expect,resolvable_ok)
                    VALUES (1,'release-asset','https://example.invalid/llama-b1234-cuda.zip',?,'index',1)""",
-                (_SHA64,))
+        (_SHA64,),
+    )
     cur.execute("""INSERT INTO recipe_compensators(recipe_id,step,undo_cmd,post_state,owner,compensatable)
                    VALUES (1,'launch','stop server (identity-verified)','our server stopped; others untouched',
                    'executor-module','auto')""")
@@ -159,8 +165,8 @@ def fake_rig(**overrides) -> "_rig.Rig":
         vram_gb=31.8,
         sm="sm_120",
         driver="610.47",
-        cuda_runtime="13.3",   # the live driver CUDA runtime (UMD); H1's fix reads this
-        cuda_toolkit=None,     # nvcc absent on the rig
+        cuda_runtime="13.3",  # the live driver CUDA runtime (UMD); H1's fix reads this
+        cuda_toolkit=None,  # nvcc absent on the rig
         os_surface="windows",
         wsl2_version="2.7.3.0",
     )

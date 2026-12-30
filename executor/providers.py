@@ -18,16 +18,40 @@ _sample_vram_gb) stay in provision.py; provider methods call them via a lazy `fr
 provision` (provision imports this module at top level, so the import is one-directional at load
 time and only resolved at call time here).
 """
+
 from __future__ import annotations
-import json, os, socket, stat, subprocess, time, urllib.request, zipfile
+import json, os, socket, stat, subprocess, tarfile, time, urllib.parse, urllib.request, zipfile
+from typing import TYPE_CHECKING, Any, TypedDict
 from .recipes import Recipe
 from .rig import Rig
 
-_NEXT = "provisioning (materialize/launch/probe) is not wired for this backend yet — native-win-compile is the first slice"
+if TYPE_CHECKING:
+    from .provision import UpdateCallback
+
+_NEXT = (
+    "provisioning (materialize/launch/probe) is not wired for this backend yet — native-win-compile is the first slice"
+)
 
 _DIRECT_SUFFIXES = (".zip", ".whl", ".tar.gz", ".7z")
 
 _CONTROL_CHARS = ("\x00", "\r", "\n")
+
+_MAX_EXTRACT_BYTES = 8 * 1024 * 1024 * 1024
+_MAX_EXTRACT_FILES = 10_000
+_EXTRACT_CHUNK_BYTES = 1 << 20
+_HEALTH_TIMEOUT_S = 60.0
+_HEALTH_POLL_INITIAL_S = 0.1
+_HEALTH_POLL_MAX_S = 1.0
+
+
+class ProbeResult(TypedDict):
+    tok_s: float
+    vram_gb: float | None
+    verdict: str
+    dt: float
+    ntok: int | float
+    unit: str
+
 
 _RUN_PY_SOURCE = '''"""Static per-instance launcher — reads launch.json and execs without a shell."""
 from __future__ import annotations
@@ -54,31 +78,105 @@ def _validate_launch_path(value: str | None, label: str) -> str:
     if not isinstance(value, str) or not value or not value.strip():
         raise RuntimeError(f"ANDON: invalid {label} path: empty")
     if any(ch in value for ch in _CONTROL_CHARS):
-        raise RuntimeError(
-            f"ANDON: invalid {label} path contains control characters: {value!r}"
-        )
+        raise RuntimeError(f"ANDON: invalid {label} path contains control characters: {value!r}")
     return value
 
 
+def _validate_archive_member_path(name: str, dest_real: str) -> str:
+    """Validate an archive entry path against control chars, absolute paths, and traversal."""
+    if any(ch in name for ch in _CONTROL_CHARS):
+        raise RuntimeError(f"ANDON: unsafe control character in archive entry: {name!r}")
+    norm = name.replace("\\", "/")
+    if norm.startswith("/") or os.path.isabs(norm) or (len(norm) >= 2 and norm[1] == ":"):
+        raise RuntimeError(f"ANDON: unsafe absolute path in archive: {name}")
+    target_real = os.path.realpath(os.path.join(dest_real, name))
+    if target_real != dest_real and not target_real.startswith(dest_real + os.sep):
+        raise RuntimeError(f"ANDON: unsafe path traversal in archive: {name}")
+    return target_real
+
+
 def _safe_extract_zip(zip_path: str, dest_dir: str) -> None:
-    """Extract a zip archive while rejecting control characters, traversal, and symlink entries."""
+    """Extract a zip archive while rejecting control characters, traversal, symlinks, and zip bombs."""
     dest_real = os.path.realpath(dest_dir)
+    os.makedirs(dest_real, exist_ok=True)
     with zipfile.ZipFile(zip_path) as z:
-        for member in z.infolist():
-            if any(ch in member.filename for ch in _CONTROL_CHARS):
-                raise RuntimeError(
-                    f"ANDON: unsafe control character in archive entry: {member.filename!r}"
-                )
+        infos = z.infolist()
+        if len(infos) > _MAX_EXTRACT_FILES:
+            raise RuntimeError(f"ANDON: archive exceeds max entry count ({len(infos)} > {_MAX_EXTRACT_FILES})")
+        declared_total = 0
+        validated: list[tuple[zipfile.ZipInfo, str]] = []
+        for member in infos:
             mode = (member.external_attr >> 16) & 0o170000
             if mode == stat.S_IFLNK:
                 raise RuntimeError(f"ANDON: unsafe symlink entry in archive: {member.filename}")
-            norm = member.filename.replace("\\", "/")
-            if norm.startswith("/") or os.path.isabs(norm) or (len(norm) >= 2 and norm[1] == ":"):
-                raise RuntimeError(f"ANDON: unsafe absolute path in archive: {member.filename}")
-            target_real = os.path.realpath(os.path.join(dest_real, member.filename))
-            if target_real != dest_real and not target_real.startswith(dest_real + os.sep):
-                raise RuntimeError(f"ANDON: unsafe path traversal in archive: {member.filename}")
-        z.extractall(dest_real)
+            target_real = _validate_archive_member_path(member.filename, dest_real)
+            declared_total += max(0, member.file_size)
+            if declared_total > _MAX_EXTRACT_BYTES:
+                raise RuntimeError(f"ANDON: archive uncompressed size exceeds limit ({_MAX_EXTRACT_BYTES} bytes)")
+            validated.append((member, target_real))
+
+        extracted_total = 0
+        for member, target_real in validated:
+            if member.is_dir() or member.filename.endswith(("/", "\\")):
+                os.makedirs(target_real, exist_ok=True)
+                continue
+            parent = os.path.dirname(target_real)
+            os.makedirs(parent, exist_ok=True)
+            with z.open(member, "r") as src, open(target_real, "wb") as dst:
+                while True:
+                    chunk = src.read(_EXTRACT_CHUNK_BYTES)
+                    if not chunk:
+                        break
+                    extracted_total += len(chunk)
+                    if extracted_total > _MAX_EXTRACT_BYTES:
+                        raise RuntimeError(
+                            f"ANDON: archive uncompressed size exceeds limit ({_MAX_EXTRACT_BYTES} bytes)"
+                        )
+                    dst.write(chunk)
+
+
+def _safe_extract_tar_gz(tar_path: str, dest_dir: str) -> None:
+    """Extract a .tar.gz archive safely with traversal, link, device, and size-cap guards."""
+    dest_real = os.path.realpath(dest_dir)
+    os.makedirs(dest_real, exist_ok=True)
+    with tarfile.open(tar_path, "r:gz") as tf:
+        members = tf.getmembers()
+        if len(members) > _MAX_EXTRACT_FILES:
+            raise RuntimeError(f"ANDON: archive exceeds max entry count ({len(members)} > {_MAX_EXTRACT_FILES})")
+        declared_total = 0
+        validated: list[tuple[tarfile.TarInfo, str]] = []
+        for member in members:
+            if member.issym() or member.islnk():
+                raise RuntimeError(f"ANDON: unsafe link entry in archive: {member.name}")
+            if not (member.isdir() or member.isfile()):
+                raise RuntimeError(f"ANDON: unsupported special entry in archive: {member.name}")
+            target_real = _validate_archive_member_path(member.name, dest_real)
+            declared_total += max(0, member.size)
+            if declared_total > _MAX_EXTRACT_BYTES:
+                raise RuntimeError(f"ANDON: archive uncompressed size exceeds limit ({_MAX_EXTRACT_BYTES} bytes)")
+            validated.append((member, target_real))
+
+        extracted_total = 0
+        for member, target_real in validated:
+            if member.isdir():
+                os.makedirs(target_real, exist_ok=True)
+                continue
+            parent = os.path.dirname(target_real)
+            os.makedirs(parent, exist_ok=True)
+            src = tf.extractfile(member)
+            if src is None:
+                continue
+            with src, open(target_real, "wb") as dst:
+                while True:
+                    chunk = src.read(_EXTRACT_CHUNK_BYTES)
+                    if not chunk:
+                        break
+                    extracted_total += len(chunk)
+                    if extracted_total > _MAX_EXTRACT_BYTES:
+                        raise RuntimeError(
+                            f"ANDON: archive uncompressed size exceeds limit ({_MAX_EXTRACT_BYTES} bytes)"
+                        )
+                    dst.write(chunk)
 
 
 class Provider:
@@ -88,30 +186,58 @@ class Provider:
     # a real match() (read-only) without a real reconcile path (side effects) — wsl2-docker is
     # exactly that. cmd_preflight gates the 'match=n/a' line on match_implemented; run()'s
     # execute-guard gates on reconcile_implemented.
-    match_implemented: bool = False      # the backend has a REAL match()
+    match_implemented: bool = False  # the backend has a REAL match()
     reconcile_implemented: bool = False  # the backend has REAL materialize/launch/probe bodies
 
     def match(self, recipe: Recipe, rig: Rig) -> tuple[bool, str]:
         """Read-only: can this backend run on this rig? (no side effects)"""
         return True, "ok"
 
-    def materialize(self, recipe, rig, inst_dir, *, from_dir, update):  # side-effecting
+    def materialize(
+        self,
+        recipe: Recipe,
+        rig: Rig,
+        inst_dir: str,
+        *,
+        from_dir: str | None,
+        update: UpdateCallback,
+    ) -> str:  # side-effecting
         raise NotImplementedError(_NEXT)
 
-    def launch(self, recipe, rig, inst_dir, engine_dir, *, model, port, update):  # side-effecting
+    def launch(
+        self,
+        recipe: Recipe,
+        rig: Rig,
+        inst_dir: str,
+        engine_dir: str,
+        *,
+        model: str,
+        port: int,
+        update: UpdateCallback,
+    ) -> tuple[subprocess.Popen[Any], str]:  # side-effecting
         raise NotImplementedError(_NEXT)
 
-    def probe(self, recipe, rig, *, proc, model, port, update):  # reads the running endpoint
+    def probe(
+        self,
+        recipe: Recipe,
+        rig: Rig,
+        *,
+        proc: Any,
+        model: str,
+        port: int,
+        update: UpdateCallback,
+        inst_dir: str | None = None,
+    ) -> ProbeResult:  # reads the running endpoint
         raise NotImplementedError(_NEXT)
 
 
 class NativeWinCompile(Provider):
     backend = "native-win-compile"
     summary = "from-source / prebuilt-wheel build on native Windows (llama.cpp, ExLlamaV3, mistral.rs)"
-    match_implemented = True       # the first REAL slice — real match()
-    reconcile_implemented = True   # ...and real materialize/launch/probe
+    match_implemented = True  # the first REAL slice — real match()
+    reconcile_implemented = True  # ...and real materialize/launch/probe
 
-    def match(self, recipe, rig):
+    def match(self, recipe: Recipe, rig: Rig) -> tuple[bool, str]:
         if rig.os_surface != "windows":
             return False, "needs native Windows"
         if rig.sm != "sm_120":
@@ -119,32 +245,59 @@ class NativeWinCompile(Provider):
         return True, "native-Windows Blackwell"
 
     # ---- side-effecting reconcile phases (moved out of provision.run) -------------------------
-    def materialize(self, recipe, rig, inst_dir, *, from_dir, update):
+    def materialize(
+        self,
+        recipe: Recipe,
+        rig: Rig,
+        inst_dir: str,
+        *,
+        from_dir: str | None,
+        update: UpdateCallback,
+    ) -> str:
         """Vendor + extract pins into the instance dir (or reuse --from). Returns the engine dir.
 
         PROVISION-B-001 atomicity lives inside provision._download (dest+'.part' -> os.replace
         only after fetch+verify). An imprecise artifact (a releases PAGE, not a direct file) ANDONs
         BEFORE any download. update(log=...) records each phase to {inst}/run.log."""
         from . import provision
+
         if from_dir:
             if not os.path.isdir(from_dir):
                 raise RuntimeError(f"--from dir not found: {from_dir}")
             update(log=f"[materialize] reuse existing engine dir: {from_dir}")
             return from_dir
         for ref, vpath, sha in provision._vendor_targets(recipe):
-            if not ref.lower().endswith(_DIRECT_SUFFIXES):
+            url_path = urllib.parse.urlparse(ref).path.lower()
+            if not url_path.endswith(_DIRECT_SUFFIXES):
                 raise RuntimeError(
                     f"ANDON: artifact is not a direct file (a releases page): {ref}\n"
-                    f"  fix the recipe's pin to a concrete asset URL, or use --from <existing dir>")
+                    f"  fix the recipe's pin to a concrete asset URL, or use --from <existing dir>"
+                )
+            if url_path.endswith(".7z"):
+                raise RuntimeError(
+                    f"ANDON: unsupported archive format (.7z) for stdlib extractor: {ref}\n"
+                    f"  extract manually and pass --from <dir>, or pin a .zip / .tar.gz asset"
+                )
             update(log=f"[materialize] vendor {ref}")
             h = provision._download(ref, vpath, sha)
-            update(log=f"[materialize] pinned {ref} -> {vpath} (sha256 {h[:16]}…)",
-                   artifact=ref, artifact_sha=h)
-            if ref.lower().endswith(".zip"):
+            update(log=f"[materialize] pinned {ref} -> {vpath} (sha256 {h[:16]}…)", artifact=ref, artifact_sha=h)
+            if url_path.endswith(".zip"):
                 _safe_extract_zip(vpath, inst_dir)
+            elif url_path.endswith(".tar.gz"):
+                _safe_extract_tar_gz(vpath, inst_dir)
         return inst_dir
 
-    def launch(self, recipe, rig, inst_dir, engine_dir, *, model, port, update):
+    def launch(
+        self,
+        recipe: Recipe,
+        rig: Rig,
+        inst_dir: str,
+        engine_dir: str,
+        *,
+        model: str,
+        port: int,
+        update: UpdateCallback,
+    ) -> tuple[subprocess.Popen[Any], str]:
         """Locate llama-server.exe, validate paths, port-guard, write launch.json + run.py, Popen.
 
         Returns (proc, server_path). The 'stop' compensator (pid/port/started_at) is appended to
@@ -161,7 +314,8 @@ class NativeWinCompile(Provider):
         server = None
         for r, _, files in os.walk(engine_dir):
             if "llama-server.exe" in files:
-                server = os.path.join(r, "llama-server.exe"); break
+                server = os.path.join(r, "llama-server.exe")
+                break
         if not server:
             raise RuntimeError(f"ANDON: llama-server.exe not found under {engine_dir}")
         _validate_launch_path(server, "server")
@@ -171,7 +325,8 @@ class NativeWinCompile(Provider):
         if not _port_free(port):
             raise RuntimeError(
                 f"ANDON: 127.0.0.1:{port} is already in use — refusing to launch.\n"
-                f"  stop whatever holds it (`er status` / Task Manager) or pass --port <free>.")
+                f"  stop whatever holds it (`er status` / Task Manager) or pass --port <free>."
+            )
 
         os.makedirs(inst_dir, exist_ok=True)
         cmd = [server, "-m", model, "-ngl", "99", "-fa", "--host", "127.0.0.1", "--port", str(port)]
@@ -188,14 +343,28 @@ class NativeWinCompile(Provider):
         # The child inherits a duplicated handle; the parent's copy is closed once Popen has spawned.
         logf = open(_server_log_path(inst_dir), "ab")
         try:
-            proc = subprocess.Popen(cmd, cwd=cwd,
-                                    stdout=logf, stderr=subprocess.STDOUT,
-                                    creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+            proc = subprocess.Popen(
+                cmd,
+                cwd=cwd,
+                stdout=logf,
+                stderr=subprocess.STDOUT,
+                creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+            )
         finally:
             logf.close()
         return proc, server
 
-    def probe(self, recipe, rig, *, proc, model, port, update, inst_dir=None):
+    def probe(
+        self,
+        recipe: Recipe,
+        rig: Rig,
+        *,
+        proc: Any,
+        model: str,
+        port: int,
+        update: UpdateCallback,
+        inst_dir: str | None = None,
+    ) -> ProbeResult:
         """Health-wait, then the 256-tok completion probe + VRAM ceiling (EXTERNAL_VERIFIER gate).
 
         Returns {'tok_s', 'vram_gb' (or None), 'verdict', 'dt', 'ntok', 'unit'} on a PASS; raises
@@ -207,29 +376,41 @@ class NativeWinCompile(Provider):
           PROVISION-A-005: model-keyed baseline + bound-direction verdict + VRAM ceiling halt.
         """
         from . import provision
-        # ---- health wait (B-003: bail the moment the process exits) ----
+
+        # ---- health wait (B-003 + monotonic deadline clock with adaptive polling) ----
         ok = False
-        for _ in range(60):
+        deadline = time.monotonic() + _HEALTH_TIMEOUT_S
+        poll_delay = _HEALTH_POLL_INITIAL_S
+        while True:
             rc = proc.poll()
             if rc is not None:
                 tail = _server_log_tail(inst_dir)
                 raise RuntimeError(
                     f"ANDON: server process exited with code {rc} before becoming healthy"
-                    + (f" — last server.log lines:\n{tail}" if tail else ""))
+                    + (f" — last server.log lines:\n{tail}" if tail else "")
+                )
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
             try:
-                resp = urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2)
+                req_timeout = min(2.0, max(0.1, remaining))
+                health_resp = urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=req_timeout)
                 try:
-                    resp.read()
+                    health_resp.read()
                 finally:
-                    close = getattr(resp, "close", None)
+                    close = getattr(health_resp, "close", None)
                     if close:
                         close()
                 ok = True
                 break
             except Exception:
-                time.sleep(1)
+                sleep_for = min(poll_delay, max(0.0, deadline - time.monotonic()))
+                if sleep_for <= 0:
+                    break
+                time.sleep(sleep_for)
+                poll_delay = min(_HEALTH_POLL_MAX_S, poll_delay * 2)
         if not ok:
-            raise RuntimeError("ANDON: server did not become healthy within 60s")
+            raise RuntimeError(f"ANDON: server did not become healthy within {int(_HEALTH_TIMEOUT_S)}s")
 
         # ---- measure (EXTERNAL_VERIFIER gate) ----
         N_PREDICT = 256
@@ -237,7 +418,8 @@ class NativeWinCompile(Provider):
         req = urllib.request.Request(
             f"http://127.0.0.1:{port}/completion",
             data=json.dumps({"prompt": "Count: 1 2 3", "n_predict": N_PREDICT}).encode(),
-            headers={"Content-Type": "application/json"})
+            headers={"Content-Type": "application/json"},
+        )
         # PROVISION-B-007: a server that answers with HTML/an error page must produce a contextual
         # ANDON, not a raw json.JSONDecodeError bubbling out of the reconcile loop.
         try:
@@ -254,8 +436,10 @@ class NativeWinCompile(Provider):
             resp = json.loads(raw)
         except (json.JSONDecodeError, ValueError):
             snippet = _first_chars(raw, 200)
-            raise RuntimeError(
-                f"measure probe failed: server did not return JSON — got {snippet!r}")
+            raise RuntimeError(f"measure probe failed: server did not return JSON — got {snippet!r}")
+        if not isinstance(resp, dict):
+            snippet = _first_chars(raw, 200)
+            raise RuntimeError(f"measure probe failed: server JSON was not an object — got {snippet!r}")
         dt = time.perf_counter() - t0
 
         # VRAM ceiling
@@ -272,6 +456,8 @@ class NativeWinCompile(Provider):
         ntok = resp.get("tokens_predicted")
         if ntok is None:
             raise RuntimeError("ANDON: server response had no tokens_predicted — cannot measure tok/s")
+        if isinstance(ntok, bool) or not isinstance(ntok, (int, float)) or ntok <= 0:
+            raise RuntimeError(f"ANDON: invalid tokens_predicted ({ntok!r}) — must be a positive number")
         if not dt:
             raise RuntimeError("ANDON: zero elapsed time on the probe — cannot measure tok/s")
         toks = ntok / dt
@@ -281,16 +467,16 @@ class NativeWinCompile(Provider):
         update(log=f"[measure] {toks:.0f} {unit} over {dt:.1f}s ({ntok} tok)  -> {verdict}")
         if not passed:
             raise RuntimeError(f"ANDON: {toks:.0f} {unit} fails baseline ({verdict})")
-        return {"tok_s": round(toks, 1), "vram_gb": vram, "verdict": verdict,
-                "dt": dt, "ntok": ntok, "unit": unit}
+        return {"tok_s": round(toks, 1), "vram_gb": vram, "verdict": verdict, "dt": dt, "ntok": ntok, "unit": unit}
 
 
 class Wsl2Docker(Provider):
     backend = "wsl2-docker"
     summary = "Linux-first engines under WSL2 + Docker (vLLM, SGLang, TEI)"
-    match_implemented = True        # match() is real today...
-    reconcile_implemented = False   # ...the reconcile bodies arrive with the WSL2 slice
-    def match(self, recipe, rig):
+    match_implemented = True  # match() is real today...
+    reconcile_implemented = False  # ...the reconcile bodies arrive with the WSL2 slice
+
+    def match(self, recipe: Recipe, rig: Rig) -> tuple[bool, str]:
         if not rig.wsl2_version:
             return False, "WSL2 not detected"
         return True, f"WSL2 {rig.wsl2_version}"
@@ -321,13 +507,14 @@ class RawCmd(Provider):
     summary = "opaque launch command escape hatch"
 
 
-REGISTRY = {p.backend: p() for p in (
-    NativeWinCompile, Wsl2Docker, PortableBundle, Venv, OnnxCompile, PythonProxy, RawCmd)}
+REGISTRY: dict[str, Provider] = {
+    p.backend: p() for p in (NativeWinCompile, Wsl2Docker, PortableBundle, Venv, OnnxCompile, PythonProxy, RawCmd)
+}
 
 
 def provider_for(recipe: Recipe) -> Provider | None:
     if recipe.kind == "modifier":
-        return None   # a modifier inherits its target recipe's backend
+        return None  # a modifier inherits its target recipe's backend
     return REGISTRY.get(recipe.backend or "raw-cmd")
 
 
@@ -352,7 +539,7 @@ def _server_log_path(inst_dir: str) -> str:
     return os.path.join(inst_dir, "server.log")
 
 
-def _server_log_tail(inst_dir, max_bytes: int = 4000) -> str:
+def _server_log_tail(inst_dir: str | None, max_bytes: int = 4000) -> str:
     """Best-effort tail of {inst}/server.log for the early-death ANDON (B-003). Never raises.
 
     Reads the last ~max_bytes so a huge log doesn't get slurped whole; returns the trailing
@@ -376,7 +563,7 @@ def _server_log_tail(inst_dir, max_bytes: int = 4000) -> str:
         return ""
 
 
-def _first_chars(raw, n: int) -> str:
+def _first_chars(raw: bytes | str, n: int) -> str:
     """First n characters of a bytes/str response body, for a contextual parse-failure ANDON."""
     if isinstance(raw, bytes):
         raw = raw.decode("utf-8", "replace")

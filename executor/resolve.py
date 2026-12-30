@@ -9,16 +9,20 @@ Three checks, in the design's spirit:
      Hashes the semantic compat-BAND, not the literal driver, so a routine driver bump doesn't churn it.
 This module performs NO side effects.
 """
+
 from __future__ import annotations
 import hashlib, json, re
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from .recipes import Recipe
+from .recipes import Constraint, Recipe
 from .rig import Rig
 
 
 @dataclass
 class Check:
-    name: str; status: str; detail: str
+    name: str
+    status: str
+    detail: str
     # status set (the full vocabulary the preflight emits):
     #   pass     — the constraint is satisfied against the live rig.
     #   halt     — ANDON: the constraint is violated (or cannot be ruled out); blocks provision.
@@ -30,20 +34,23 @@ class Check:
     #              and from 'pass' (which is an affirmative verdict). Non-blocking; the signal is
     #              "this executor has no handler — a human/newer build should look."
 
+
 @dataclass
 class ResolveResult:
-    recipe: str; backend: str | None; instance_id: str
+    recipe: str
+    backend: str | None
+    instance_id: str
     ok: bool
     checks: list[Check] = field(default_factory=list)
     reproducible: bool = False
     notes: list[str] = field(default_factory=list)
 
     @property
-    def halts(self):
+    def halts(self) -> list[Check]:
         return [c for c in self.checks if c.status == "halt"]
 
 
-def _ver(s: str | None):
+def _ver(s: str | None) -> tuple[int, ...] | None:
     if not s:
         return None
     m = re.findall(r"\d+", s)
@@ -67,7 +74,7 @@ def _sm_num(s: str | None) -> int | None:
 # materialize); ANY other unmatched expr is a 'note' ('this executor has no rule for it').
 
 
-def _h_gpu_arch(c, rig: Rig) -> Check:
+def _h_gpu_arch(c: Constraint, rig: Rig) -> Check:
     # honor the sm_NNN threshold + comparator in the expr — don't hardcode sm_120
     e = c.expr
     floor = _sm_num(e)
@@ -88,14 +95,14 @@ def _h_gpu_arch(c, rig: Rig) -> Check:
     return Check(e, "pass" if ok else "warn", f"rig sm={rig.sm} vs floor sm_{floor}")
 
 
-def _h_toolkit_12_8(c, rig: Rig) -> Check:
+def _h_toolkit_12_8(c: Constraint, rig: Rig) -> Check:
     e = c.expr
     if rig.cuda_toolkit is None:
         return Check(e, "warn", "no nvcc on PATH — can't confirm toolkit 12.8 (wheels may bundle it)")
     return Check(e, "pass" if rig.cuda_toolkit.startswith("12.8") else "halt", f"toolkit={rig.cuda_toolkit}")
 
 
-def _h_cuda_conflict(c, rig: Rig) -> Check:
+def _h_cuda_conflict(c: Constraint, rig: Rig) -> Check:
     # the live rig has no nvcc (toolkit None) but DOES run CUDA UMD 13.x — evaluate the
     # conflict against BOTH fields, taking whichever is present / the max.
     e = c.expr
@@ -107,11 +114,10 @@ def _h_cuda_conflict(c, rig: Rig) -> Check:
         return Check(e, "halt", "no cuda_toolkit/cuda_runtime detected — can't rule out the 13.x conflict")
     worst = max(present)
     hit = worst >= (13, 0)
-    return Check(e, "halt" if hit else "pass",
-                 f"toolkit={rig.cuda_toolkit} runtime={rig.cuda_runtime}")
+    return Check(e, "halt" if hit else "pass", f"toolkit={rig.cuda_toolkit} runtime={rig.cuda_runtime}")
 
 
-def _h_wsl2_floor(c, rig: Rig) -> Check:
+def _h_wsl2_floor(c: Constraint, rig: Rig) -> Check:
     e = c.expr
     wv = _ver(rig.wsl2_version)
     if wv is None:
@@ -122,11 +128,11 @@ def _h_wsl2_floor(c, rig: Rig) -> Check:
     return Check(e, "pass" if wv >= (2, 7, 0) else "halt", f"wsl2={rig.wsl2_version}")
 
 
-def _h_gradient_checkpointing(c, rig: Rig) -> Check:
+def _h_gradient_checkpointing(c: Constraint, rig: Rig) -> Check:
     return Check(c.expr, "warn", "launch-flag requirement — pass --gradient_checkpointing (else 32 GB spill)")
 
 
-def _no_handler(c, rig: Rig) -> Check:
+def _no_handler(c: Constraint, rig: Rig) -> Check:
     """Terminal fall-through: no registered handler matched this constraint.
 
     The split (BACKEND-B-001) — keep 'deferred' ONLY for a deliberate punt:
@@ -144,16 +150,16 @@ def _no_handler(c, rig: Rig) -> Check:
 
 # Dispatch registry: ordered (matcher, handler) pairs. First matcher to return True wins; if
 # none match, _no_handler() runs. Registering a new constraint shape == appending one line here.
-_HANDLERS: list[tuple] = [
-    (lambda c: c.ctype == "capability" and "gpu_arch" in c.expr,        _h_gpu_arch),
-    (lambda c: "cuda_toolkit==12.8" in c.expr,                          _h_toolkit_12_8),
+_HANDLERS: list[tuple[Callable[[Constraint], bool], Callable[[Constraint, Rig], Check]]] = [
+    (lambda c: c.ctype == "capability" and "gpu_arch" in c.expr, _h_gpu_arch),
+    (lambda c: "cuda_toolkit==12.8" in c.expr, _h_toolkit_12_8),
     (lambda c: c.ctype == "conflicts_when" and "cuda_toolkit>=13" in c.expr, _h_cuda_conflict),
-    (lambda c: c.ctype == "defect_floor" and "wsl2>=2.7" in c.expr,     _h_wsl2_floor),
-    (lambda c: "gradient_checkpointing" in c.expr,                      _h_gradient_checkpointing),
+    (lambda c: c.ctype == "defect_floor" and "wsl2>=2.7" in c.expr, _h_wsl2_floor),
+    (lambda c: "gradient_checkpointing" in c.expr, _h_gradient_checkpointing),
 ]
 
 
-def _eval_constraint(c, rig: Rig) -> Check:
+def _eval_constraint(c: Constraint, rig: Rig) -> Check:
     for matcher, handler in _HANDLERS:
         if matcher(c):
             return handler(c, rig)
@@ -179,8 +185,13 @@ def resolve(recipe: Recipe, rig: Rig) -> ResolveResult:
             res.checks.append(Check("resolvability", "halt", f"{len(dead)} pinned artifact(s) recorded un-resolvable"))
         res.reproducible = len(index_only) == 0 and not dead
         if index_only:
-            res.checks.append(Check("reproducibility", "warn",
-                f"{len(index_only)}/{len(pins)} pins are index-only — not reproducible until vendored (Goal 1)"))
+            res.checks.append(
+                Check(
+                    "reproducibility",
+                    "warn",
+                    f"{len(index_only)}/{len(pins)} pins are index-only — not reproducible until vendored (Goal 1)",
+                )
+            )
         else:
             res.checks.append(Check("reproducibility", "pass", "all pins vendored/mirrored"))
     else:
