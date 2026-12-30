@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+## [1.0.5] - 2026-12-29
+
+### Fixed
+- **Self-contained release verification job (`.github/workflows/release.yml`):** Inlined the full Python/JS/control-panel verification gate inside `release.yml` instead of calling `ci.yml` via `workflow_call` (which skipped downstream release jobs on tag push).
+
 ## [1.0.4] - 2026-12-29
 
 ### Fixed
