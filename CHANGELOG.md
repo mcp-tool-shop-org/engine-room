@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+## [1.0.6] - 2026-12-29
+
+### Fixed
+- Removed invalid `--extra dev` flag from `uv sync --locked` in `release.yml` verify job.
+
 ## [1.0.5] - 2026-12-29
 
 ### Fixed
