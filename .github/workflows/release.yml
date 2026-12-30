@@ -39,7 +39,7 @@ jobs:
           node-version: '24'
       - name: Install locked dependencies
         run: |
-          uv sync --locked --extra dev --python '3.12'
+          uv sync --locked --python '3.12'
           npm ci
       - name: Verify Python lint, format, mypy, and pytest
         run: |
