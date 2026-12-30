@@ -61,7 +61,7 @@ test("app/index.html landmarks, heading outline, CSP, catalog-state, and ARIA li
   assert.ok(html.includes('id="sr-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"'));
   assert.ok(html.includes('http-equiv="Content-Security-Policy"'));
   assert.ok(html.includes('id="catalog-state"'), "catalog state container must be sibling outside listbox");
-  assert.equal((html.match(/<script>/g) || []).length, 0, "index.html must not contain inline scripts");
+  assert.ok(!html.toLowerCase().includes("<script>"), "index.html must not contain inline scripts");
   const detailLine = html.split(/\r?\n/).find((l) => l.includes('id="detail"')) || "";
   assert.ok(!detailLine.includes("aria-live"));
   const roLine = html.split(/\r?\n/).find((l) => l.includes('id="readonly-banner"')) || "";

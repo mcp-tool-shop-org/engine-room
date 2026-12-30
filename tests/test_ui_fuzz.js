@@ -189,7 +189,7 @@ test("control-panel standalone build parses cleanly via node:vm, preserves selEs
   assert.match(srcHtml, /http-equiv="Content-Security-Policy"/);
   assert.match(srcHtml, /script-src 'self'/);
   assert.ok(!srcHtml.includes("script-src 'unsafe-inline'"));
-  assert.equal((srcHtml.match(/<script>/g) || []).length, 0, "index.html must not contain inline scripts");
+  assert.ok(!srcHtml.toLowerCase().includes("<script>"), "index.html must not contain inline scripts");
 
   const html = fs.readFileSync(path.join(ROOT, "app", "dist", "control-panel.html"), "utf8");
   assert.ok(html.includes("'\\\\$&'"), "selEsc replacement must preserve literal '\\$&'");
@@ -198,10 +198,22 @@ test("control-panel standalone build parses cleanly via node:vm, preserves selEs
   const csp = cspMatch[1];
   assert.ok(!/script-src[^;]*'unsafe-inline'/.test(csp), "standalone CSP script-src must not allow unsafe-inline");
 
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const scripts = [];
+  const openTag = "<script>";
+  const closeTag = "</script>";
+  let cursor = 0;
+  while (true) {
+    const start = html.indexOf(openTag, cursor);
+    if (start === -1) break;
+    const bodyStart = start + openTag.length;
+    const end = html.indexOf(closeTag, bodyStart);
+    assert.ok(end !== -1, "unterminated inline script tag in standalone bundle");
+    scripts.push(html.slice(bodyStart, end));
+    cursor = end + closeTag.length;
+  }
   assert.equal(scripts.length, 3, "expected 3 inlined scripts (data, engine, ui)");
   for (let i = 0; i < scripts.length; i++) {
-    const body = scripts[i][1];
+    const body = scripts[i];
     assert.ok(!body.includes("<!--"), "inlined script must escape HTML comment opener");
     assert.doesNotThrow(() => new vm.Script(body, { filename: `bundle-script-${i}.js` }));
     const digest = crypto.createHash("sha256").update(body, "utf8").digest("base64");
