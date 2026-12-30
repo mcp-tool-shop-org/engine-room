@@ -19,10 +19,40 @@ concurrency:
 
 jobs:
   verify:
-    name: Run full CI verification suite
+    name: Run full verification suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
-    uses: ./.github/workflows/ci.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install locked dependencies
+        run: |
+          uv sync --locked --extra dev --python '3.12'
+          npm ci
+      - name: Verify Python lint, format, mypy, and pytest
+        run: |
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+          uv run --no-sync mypy executor verify.py
+          uv run --no-sync pytest -W error
+      - name: Verify JS fuzz, a11y, and control-panel build
+        run: |
+          npm test
+          node --test tests/test_a11y_static.mjs
+          node app/build.mjs
+          git diff --exit-code app/dist/control-panel.html
 
   build:
     name: Build & verify release artifacts

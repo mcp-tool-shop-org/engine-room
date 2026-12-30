@@ -290,7 +290,9 @@ test(".github dependabot and workflow hardening", () => {
 
   const release = read(".github", "workflows", "release.yml");
   assert.ok(release.includes("verify:"));
-  assert.ok(release.includes("uses: ./.github/workflows/ci.yml"));
+  assert.ok(release.includes("uv run --no-sync pytest -W error"));
+  assert.ok(release.includes("uv run --no-sync mypy executor verify.py"));
+  assert.ok(release.includes("node app/build.mjs"));
   assert.ok(release.includes("build:"));
   assert.ok(release.includes("stage-draft:"));
   assert.ok(release.includes("publish-npm:"));
