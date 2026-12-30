@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+## [1.0.4] - 2026-12-29
+
+### Fixed
+- **WS08 Round-2 hardening, static typing & site accessibility (`#18`):** Hardened control-panel build/packaging, cleared `mypy` (`0` issues) and `ruff` checks across Python and JS/a11y suites (`139` Python + `20` JS tests), preserved stdlib-only runtime, and upgraded `@mcptoolshop/site-theme` to `2.4.3`.
+
 ## [1.0.3] - 2026-12-29
 
 ### Security
