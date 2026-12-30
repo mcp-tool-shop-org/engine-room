@@ -1,4 +1,5 @@
 """Atheris fuzz target for engine-room parsers, evaluators, and archive guards."""
+
 from __future__ import annotations
 
 import io
@@ -69,7 +70,9 @@ def TestOneInput(data: bytes) -> None:
         body=None,
         verified=1,
         executable=1,
-        baselines=[Baseline(model=text[:24] or None, axis="tok_s", bound="lower", value=100.0, unit="tok/s", compat_band=None)],
+        baselines=[
+            Baseline(model=text[:24] or None, axis="tok_s", bound="lower", value=100.0, unit="tok/s", compat_band=None)
+        ],
         constraints=[Constraint(ctype="capability", expr=text[:64], reason=None)],
     )
     resolve.resolve(recipe, sample_rig)

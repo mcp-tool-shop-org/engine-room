@@ -7,7 +7,7 @@
   ],
   "breaks": [
     {
-      "doors": 2,
+      "doors": 3,
       "importedBy": [
         "fuzz",
         "root"
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "doors": 2,
+      "doors": 3,
       "importedBy": [],
       "importedByTests": [],
       "kind": "part",
@@ -31,7 +31,15 @@
       "partLabel": "npm"
     },
     {
-      "doors": 1,
+      "doors": 3,
+      "importedBy": [],
+      "importedByTests": [],
+      "kind": "part",
+      "name": "site",
+      "partLabel": "the site"
+    },
+    {
+      "doors": 2,
       "importedBy": [],
       "importedByTests": [
         "tests"
@@ -39,13 +47,37 @@
       "kind": "part",
       "name": "fuzz",
       "partLabel": "fuzz"
+    },
+    {
+      "doors": 2,
+      "importedBy": [],
+      "importedByTests": [],
+      "kind": "part",
+      "name": "app",
+      "partLabel": "app"
+    },
+    {
+      "doors": 2,
+      "importedBy": [],
+      "importedByTests": [],
+      "kind": "part",
+      "name": "root",
+      "partLabel": "the repository root"
+    },
+    {
+      "doors": 2,
+      "importedBy": [],
+      "importedByTests": [],
+      "kind": "part",
+      "name": "tests",
+      "partLabel": "tests"
     }
   ],
   "changes": {
     "fileCounts": {
       "added": 1,
       "assigned": 0,
-      "changed": 34,
+      "changed": 33,
       "moved": 0,
       "parts": 8,
       "removed": 0,
@@ -54,50 +86,42 @@
     "items": [
       {
         "kind": "door",
-        "sentence": "CI now also runs tests/test_a11y_static.mjs.",
+        "sentence": "CI's push trigger now also names `npm/**`, `site/**` and `verify.py` and no longer names `site/astro.config.mjs`, `site/package-lock.json` and `site/package.json`.",
+        "subjects": [
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "CI now also starts on a `workflow_call` event.",
+        "subjects": [
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "CI now also runs app/build.mjs, site/astro.config.mjs and site/src/.",
         "subjects": [
           ".github/workflows/ci.yml",
-          "tests/test_a11y_static.mjs"
+          "app/build.mjs",
+          "site/astro.config.mjs",
+          "site/src/"
         ]
       },
       {
-        "kind": "landing",
-        "sentence": "npm/npm/dist is now written by .github/workflows/release.yml.",
-        "subjects": [
-          "npm/npm/dist",
-          ".github/workflows/release.yml"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "app/index.html is now read by tests/test_ui_fuzz.js.",
-        "subjects": [
-          "app/index.html",
-          "tests/test_ui_fuzz.js"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "package.json is now read by tests/test_a11y_static.mjs.",
-        "subjects": [
-          "package.json",
-          "tests/test_a11y_static.mjs"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 2 more new writers and readers of places.",
+        "kind": "door",
+        "sentence": "And 3 more changes to doors.",
         "subjects": []
       },
       {
         "kind": "counts",
-        "sentence": "1 file added and 34 changed content, across 8 parts.",
+        "sentence": "1 file added and 33 changed content, across 8 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "8d0a39a84a72ef9942a7aa129a143fa1f7f7feef",
-      "generatedAt": "2026-12-09T03:39:30.853Z"
+      "commit": "a339591d95b6d7e246c58590adbff8fb5f0e5500",
+      "generatedAt": "2026-12-29T21:05:42.878Z"
     },
     "unchanged": false
   },
@@ -106,23 +130,31 @@
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "a339591d95b6d7e246c58590adbff8fb5f0e5500",
+  "commit": "6e5d9abe7f0e38b4bc86e8ba41a6a99481abd721",
   "defaultBranch": "main",
-  "derived": "9 parts, in Python (14 files), JavaScript (9 files), CSS (3 files), HTML (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 6 doors; the busiest is CI, which reaches 4 parts. It publishes @mcptoolshop/engine-room to npm. It deploys a site to GitHub Pages. People run engine-room and er.",
+  "derived": "9 parts, in Python (14 files), JavaScript (9 files), CSS (3 files), HTML (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 6 doors; CI and Release each reach 7 parts, and CI is followed because a pull request goes through it. It publishes @mcptoolshop/engine-room to npm. It deploys a site to GitHub Pages. People run engine-room and er.",
   "doors": [
     {
       "checks": [
         "executor/",
+        "npm/bin/engine-room.mjs",
         "fuzz/"
       ],
-      "checksCount": 2,
+      "checksCount": 3,
       "checksMore": 0,
       "file": ".github/workflows/ci.yml",
       "id": ".github/workflows/ci.yml",
-      "landings": [],
+      "landings": [
+        "app/dist/control-panel.html"
+      ],
       "name": "CI",
       "pushes": false,
       "reach": [
+        {
+          "boundary": "app",
+          "depth": 0,
+          "files": 1
+        },
         {
           "boundary": "executor",
           "depth": 0,
@@ -134,9 +166,19 @@
           "files": 1
         },
         {
+          "boundary": "npm",
+          "depth": 0,
+          "files": 1
+        },
+        {
           "boundary": "root",
           "depth": 0,
           "files": 1
+        },
+        {
+          "boundary": "site",
+          "depth": 0,
+          "files": 5
         },
         {
           "boundary": "tests",
@@ -145,21 +187,99 @@
         }
       ],
       "runs": [
+        "app/build.mjs",
         "executor/cli.py",
         "tests/test_a11y_static.mjs",
         "tests/test_ui_fuzz.js",
         "verify.py",
+        "site/astro.config.mjs",
+        "site/src/",
         "tests/"
       ],
-      "runsCount": 5,
-      "runsMore": 8,
+      "runsCount": 8,
+      "runsMore": 12,
       "sends": [],
       "stages": [],
       "triggers": [
         "on a pull request",
         "on a push touching 13 paths",
+        "on a `workflow_call` event",
         "or by hand"
       ]
+    },
+    {
+      "checks": [
+        "executor/",
+        "npm/bin/engine-room.mjs",
+        "fuzz/"
+      ],
+      "checksCount": 3,
+      "checksMore": 0,
+      "file": ".github/workflows/release.yml",
+      "id": ".github/workflows/release.yml",
+      "landings": [
+        "app/dist/control-panel.html"
+      ],
+      "name": "Release",
+      "pushes": false,
+      "reach": [
+        {
+          "boundary": "app",
+          "depth": 0,
+          "files": 1
+        },
+        {
+          "boundary": "executor",
+          "depth": 0,
+          "files": 7
+        },
+        {
+          "boundary": "fuzz",
+          "depth": 0,
+          "files": 1
+        },
+        {
+          "boundary": "npm",
+          "depth": 0,
+          "files": 1
+        },
+        {
+          "boundary": "root",
+          "depth": 0,
+          "files": 1
+        },
+        {
+          "boundary": "site",
+          "depth": 0,
+          "files": 5
+        },
+        {
+          "boundary": "tests",
+          "depth": 0,
+          "files": 7
+        }
+      ],
+      "runs": [
+        "app/build.mjs",
+        "executor/cli.py",
+        "tests/test_a11y_static.mjs",
+        "tests/test_ui_fuzz.js",
+        "verify.py",
+        "site/astro.config.mjs",
+        "site/src/",
+        "tests/"
+      ],
+      "runsCount": 8,
+      "runsMore": 12,
+      "sends": [
+        "publishes @mcptoolshop/engine-room to npm, creates a GitHub release, and uploads dist/* and files named at run time to the release, on a tag push"
+      ],
+      "stages": [],
+      "triggers": [
+        "when a tag matching `v*` is pushed",
+        "or by hand"
+      ],
+      "untracked": "npm/npm/dist, which is not tracked"
     },
     {
       "checks": [],
@@ -191,37 +311,6 @@
         "on a push to main touching 2 paths",
         "or by hand"
       ]
-    },
-    {
-      "checks": [
-        "npm/bin/engine-room.mjs"
-      ],
-      "checksCount": 1,
-      "checksMore": 0,
-      "file": ".github/workflows/release.yml",
-      "id": ".github/workflows/release.yml",
-      "landings": [],
-      "name": "Release",
-      "pushes": false,
-      "reach": [
-        {
-          "boundary": "npm",
-          "depth": 0,
-          "files": 1
-        }
-      ],
-      "runs": [],
-      "runsCount": 0,
-      "runsMore": 0,
-      "sends": [
-        "publishes @mcptoolshop/engine-room to npm, creates a GitHub release, and uploads dist/* and files named at run time to the release, on a tag push"
-      ],
-      "stages": [],
-      "triggers": [
-        "when a tag matching `v*` is pushed",
-        "or by hand"
-      ],
-      "untracked": "npm/npm/dist, which is not tracked"
     },
     {
       "checks": [],
@@ -307,6 +396,21 @@
       "from": "fuzz",
       "fromTests": false,
       "to": "executor"
+    },
+    {
+      "from": "root",
+      "fromTests": false,
+      "to": "executor"
+    },
+    {
+      "from": "tests",
+      "fromTests": true,
+      "to": "executor"
+    },
+    {
+      "from": "tests",
+      "fromTests": true,
+      "to": "fuzz"
     }
   ],
   "engine": "1.28.0",
@@ -324,12 +428,12 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-29T21:05:42.878Z",
+  "generatedAt": "2026-12-30T00:36:35.130Z",
   "limits": [
     "1 import could not be resolved: `verify.py` imports a path built at run time.",
     "2 writes use paths built at run time and are not named here.",
     "1 write goes to places this repository does not track, so it is not listed as generated.",
-    "14 writes and 5 reads go to a path their caller passes, not to this repository.",
+    "24 writes and 5 reads go to a path their caller passes, not to this repository.",
     "1 command is built at run time and not followed.",
     "Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions."
   ],
@@ -346,7 +450,14 @@
     "tests": "tests"
   },
   "parts": 9,
-  "readers": [],
+  "readers": [
+    {
+      "readers": [
+        "tests/test_ui_fuzz.js (from tests)"
+      ],
+      "target": "app/dist/control-panel.html"
+    }
+  ],
   "repo": "mcp-tool-shop-org/engine-room",
   "sequences": [],
   "startDoor": ".github/workflows/ci.yml",

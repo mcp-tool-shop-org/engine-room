@@ -70,7 +70,6 @@ function kindMeta(recipe) {
   const k = recipe && recipe.kind;
   return (k && Object.hasOwn(KIND_META, k) && KIND_META[k]) || UNKNOWN_KIND_META;
 }
-function isSupportedKind(recipe) { return !!(recipe && recipe.kind && Object.hasOwn(KIND_META, recipe.kind)); }
 
 /* ============================================================================
  * PLANS — per recipe action, the ordered steps the simulation walks.
@@ -127,14 +126,21 @@ function runPlan(recipe) {
         { label: 'Patching SageAttention kernels', cmd: 'pip install sageattention-2.2.0-cp311-win.whl', dur: 1300, phase: 'applying', comp: 'unpatch' },
       ],
     };
-    case 'router-fleet': return {
-      phase: 'materializing', verbPhase: 'bringing-up',
-      steps: [
-        { label: `Starting proxy on :${recipe.port}`, cmd: `litellm --config route.yaml --port ${recipe.port}`, dur: 1000, phase: 'bringing-up', comp: 'proxy' },
-        { label: 'Awaiting upstream: ' + recipe.upstreams[0].name + ' (order 1)', cmd: 'wait http://:8080/health', dur: 1500, upstream: 0 },
-        { label: 'Awaiting upstream: ' + recipe.upstreams[1].name + ' (order 2)', cmd: 'wait http://:8000/health', dur: 1600, upstream: 1 },
-      ],
-    };
+    case 'router-fleet': {
+      const upstreams = Array.isArray(recipe.upstreams) ? recipe.upstreams : [];
+      return {
+        phase: 'materializing', verbPhase: 'bringing-up',
+        steps: [
+          { label: `Starting proxy on :${recipe.port}`, cmd: `litellm --config route.yaml --port ${recipe.port}`, dur: 1000, phase: 'bringing-up', comp: 'proxy' },
+          ...upstreams.map((u, idx) => ({
+            label: `Awaiting upstream: ${u.name} (order ${u.order ?? idx + 1})`,
+            cmd: `wait ${u.id || 'upstream'}/health`,
+            dur: 1500 + idx * 100,
+            upstream: idx,
+          })),
+        ],
+      };
+    }
     // A recipe_kind this build has no plan for: return null so SIM.run halts
     // legibly instead of dereferencing `plan.phase` on undefined.
     default: return null;
@@ -158,7 +164,7 @@ const SIM = {
     this._walk(recipe, inst, inst.steps, 0, () => {
       inst.preflightOk = true; inst.state = 'preflight';
       inst.phase = 'preflight passed — ready to ' + kindMeta(recipe).verb.toLowerCase();
-      render();
+      if (!(typeof patchWorkflow === 'function' && patchWorkflow(recipe, inst))) render();
     });
   },
 
@@ -172,15 +178,15 @@ const SIM = {
     if (!plan) {
       inst.state = 'idle'; inst.phase = '';
       toast('Unsupported recipe kind "' + (recipe.kind || '?') + '" — this build has no plan for it.', 'warn');
-      render();
+      if (!(typeof patchWorkflow === 'function' && patchWorkflow(recipe, inst))) render();
       return;
     }
     inst.state = plan.phase; inst.andon = null;
     inst.steps = plan.steps.map(s => ({ ...s, status: 'pending' }));
     if (recipe.kind === 'router-fleet') {
-      inst.telemetry = { upstreams: recipe.upstreams.map(u => ({ ...u, health: 'gray' })) };
+      inst.telemetry = { upstreams: (recipe.upstreams || []).map(u => ({ ...u, health: 'gray' })) };
     }
-    render();
+    if (!(typeof patchWorkflow === 'function' && patchWorkflow(recipe, inst))) render();
     this._walk(recipe, inst, inst.steps, 0, () => this._enterMeasure(recipe, inst));
   },
 
@@ -193,23 +199,24 @@ const SIM = {
     if (step.gate && !step._approved) {
       step.status = 'pending';
       const comp = recipe.compensators.find(c => c.id === step.gate);
-      STATE.modal = { type: 'gate', recipeId: recipe.id, comp, onApprove: () => {
+      const modal = { type: 'gate', recipeId: recipe.id, comp, onApprove: () => {
         step._approved = true; STATE.modal = null;
         toast('Approved by you — ' + comp.label.toLowerCase(), 'warn');
         this._walk(recipe, inst, steps, i, done);          // resume same step
       }, onCancel: () => {
         STATE.modal = null; inst.state = 'preflight';
         inst.phase = 'gate declined — back to preflight'; toast('Gate declined — no machine-global change made');
-        render();
+        if (!(typeof patchWorkflow === 'function' && patchWorkflow(recipe, inst))) render();
       }};
-      render();
+      if (typeof openModal === 'function') openModal(modal);
+      else { STATE.modal = modal; render(); }
       return;
     }
 
     step.status = 'active';
     if (step.phase) inst.state = step.phase;
     inst.phase = step.label;
-    render();
+    if (!(typeof patchWorkflow === 'function' && patchWorkflow(recipe, inst))) render();
 
     // SIDE EFFECT (materializeProgress): a determinate step (e.g. quantize) streams
     // a 0..1 progress fraction. Here a timer simulates that stream so a long op reads
@@ -262,25 +269,26 @@ const SIM = {
         const comp = recipe.compensators.find(c => c.id === step.comp);
         if (comp && !inst.ledger.some(l => l.id === comp.id)) inst.ledger.push({ ...comp, doneAt: Date.now() });
       }
-      if (step.upstream != null && inst.telemetry?.upstreams) {
+      if (step.upstream != null && inst.telemetry?.upstreams?.[step.upstream]) {
         inst.telemetry.upstreams[step.upstream].health = 'green';
       }
-      render();
+      if (!(typeof patchWorkflow === 'function' && patchWorkflow(recipe, inst))) render();
       this._walk(recipe, inst, steps, i + 1, done);
     }, step.dur);
   },
 
   _enterMeasure(recipe, inst) {
     inst.state = 'measuring'; inst.phase = 'measuring against baseline';
+    const sync = () => { if (!(typeof patchWorkflow === 'function' && patchWorkflow(recipe, inst))) render(); };
     if (recipe.kind === 'router-fleet') {
       // router readiness is upstream health, not a sampled axis
       inst.phase = 'all required upstreams healthy';
-      setTimer(inst, () => { inst.state = 'ready'; inst.phase = 'router up — upstreams healthy'; toast('Router ready — all upstreams green'); render(); }, 700);
-      render(); return;
+      setTimer(inst, () => { inst.state = 'ready'; inst.phase = 'router up — upstreams healthy'; toast('Router ready — all upstreams green'); sync(); }, 700);
+      sync(); return;
     }
     if (recipe.kind === 'modifier') {
       inst.telemetry = { delta: recipe.deltas, measuredAt: draftFor(recipe).res };
-      render();
+      sync();
       // SIDE EFFECT: A/B probe vs the unmodified target at the chosen resolution.
       setTimer(inst, () => this.goldenResult(recipe, inst, true), 1700);
       return;
@@ -288,7 +296,7 @@ const SIM = {
     if (recipe.kind === 'batch-producer') {
       inst.telemetry = { bpw: recipe.baselines[0]?.value ?? null, bpwCeil: 4.6, wall: inst.wallClock };
       inst.phase = 'golden gate: file-hash + perplexity';
-      render();
+      sync();
       setTimer(inst, () => this.goldenResult(recipe, inst, true), 1300);
       return;
     }
@@ -296,7 +304,7 @@ const SIM = {
     const baseline = activeBaseline(recipe);
     inst.telemetry = { axis: recipe.axis, baseline, value: baseline.value, history: [],
       vram: 0, vramCeiling: RIG.vramCeiling, temp: 48, power: 120, samples: 0 };
-    render();
+    sync();
     // SIDE EFFECT: repeating baselineSample over the WS while state===measuring,
     // then a goldenResult terminates the probe.
     inst._intervals = inst._intervals || [];
@@ -330,7 +338,7 @@ const SIM = {
     if (recipe.kind === 'batch-producer') { inst.phase = 'artifact written + golden passed'; inst.fileHash = 'sha256:' + Math.random().toString(16).slice(2, 14); toast('Done — ' + recipe.outputPath.split('/').pop() + ' written'); }
     else if (recipe.kind === 'modifier') { inst.phase = 'overlay applied + delta measured'; toast('Applied — delta measured vs ' + recipe.target); }
     else { inst.phase = 'serving + baseline passed'; toast(recipe.name + ' is ready on :' + recipe.port); }
-    render();
+    if (!(typeof patchWorkflow === 'function' && patchWorkflow(recipe, inst))) render();
   },
 
   andonHalt(recipe, inst, andon) {
@@ -418,44 +426,59 @@ const SIM = {
     if (!inst) return;
     // identity-verified confirm for a server stop (names what's being stopped)
     if (recipe.kind === 'launchable-server' && inst.state === 'ready') {
-      STATE.modal = { type: 'stop', recipeId: recipe.id, onConfirm: () => { STATE.modal = null; this._teardown(recipe, inst); } };
-      render(); return;
+      const modal = { type: 'stop', recipeId: recipe.id, onConfirm: () => { STATE.modal = null; this._teardown(recipe, inst); } };
+      if (typeof openModal === 'function') openModal(modal);
+      else { STATE.modal = modal; render(); }
+      return;
     }
     this._teardown(recipe, inst);
   },
-  _teardown(recipe, inst) {
+
+  // shared newest-first ledger replay for both _teardown and rollback
+  _replayLedger(recipe, inst, { state, phase, startDelay, toastMsg, clearExtra }) {
     clearTimers(inst);
-    inst.state = 'tearing-down'; inst.phase = 'running compensators (newest-first)';
+    inst.state = state;
+    inst.phase = phase;
     const order = [...inst.ledger].reverse();      // newest-first
-    inst._teardownQueue = order; render();
+    inst._teardownQueue = order;
+    inst._teardownAt = -1;
+    const sync = () => { if (!(typeof patchWorkflow === 'function' && patchWorkflow(recipe, inst))) render(); };
+    sync();
     const step = (k) => {
       if (k >= order.length) {
         inst.ledger = []; inst.telemetry = null; inst.steps = []; inst.state = 'idle';
-        inst.phase = ''; inst.preflightOk = false; inst.pid = null; inst.andon = null; inst.lineage = null;
-        toast('Torn down — rig is clean'); render(); return;
+        inst.phase = ''; inst.preflightOk = false; inst._teardownQueue = null; inst._teardownAt = null;
+        if (clearExtra) { inst.pid = null; inst.andon = null; inst.lineage = null; }
+        toast(toastMsg); sync(); return;
       }
-      inst._teardownAt = k; render();
+      inst._teardownAt = k; sync();
       setTimer(inst, () => step(k + 1), 800);
     };
-    setTimer(inst, () => step(0), 500);
+    setTimer(inst, () => step(0), startDelay);
   },
 
-  // rollback from a halt: replay the ledger (same machinery, different banner)
+  _teardown(recipe, inst) {
+    this._replayLedger(recipe, inst, {
+      state: 'tearing-down',
+      phase: 'running compensators (newest-first)',
+      startDelay: 500,
+      toastMsg: 'Torn down — rig is clean',
+      clearExtra: true,
+    });
+  },
+
+  // rollback from a halt: replay the ledger (same machinery, guarded against overlapping clicks)
   rollback(recipe) {
     const inst = Object.hasOwn(STATE.instances, recipe.id) ? STATE.instances[recipe.id] : null;
-    if (!inst || !inst.ledger.length) return;
-    inst.state = 'rolling-back'; inst.phase = 'replaying compensators from the ledger'; inst.andon = null;
-    const order = [...inst.ledger].reverse();
-    inst._teardownQueue = order; render();
-    const step = (k) => {
-      if (k >= order.length) {
-        inst.ledger = []; inst.telemetry = null; inst.steps = []; inst.state = 'idle';
-        inst.phase = ''; inst.preflightOk = false; toast('Rolled back — ledger replayed clean'); render(); return;
-      }
-      inst._teardownAt = k; render();
-      setTimer(inst, () => step(k + 1), 800);
-    };
-    setTimer(inst, () => step(0), 400);
+    if (!inst || !inst.ledger.length || BUSY.has(inst.state)) return;
+    inst.andon = null;
+    this._replayLedger(recipe, inst, {
+      state: 'rolling-back',
+      phase: 'replaying compensators from the ledger',
+      startDelay: 400,
+      toastMsg: 'Rolled back — ledger replayed clean',
+      clearExtra: false,
+    });
   },
 };
 

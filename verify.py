@@ -11,6 +11,7 @@ Exits non-zero on the first failure and prints a short PASS/FAIL summary.
 
     python verify.py
 """
+
 from __future__ import annotations
 
 import importlib

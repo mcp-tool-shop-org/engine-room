@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -8,16 +9,19 @@ import fc from "fast-check";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-function loadControlPanel() {
+function loadControlPanel({ storageThrows = false } = {}) {
   const elements = new Map();
+  const listeners = new Map();
   const makeEl = (tag = "div") => ({
     tagName: tag.toUpperCase(),
+    id: "",
     dataset: {},
     style: {},
     attrs: {},
     className: "",
     innerHTML: "",
     textContent: "",
+    value: "",
     hidden: false,
     open: false,
     isConnected: true,
@@ -31,10 +35,19 @@ function loadControlPanel() {
     getAttribute(k) { return this.attrs[k] ?? null; },
     removeAttribute(k) { delete this.attrs[k]; },
     addEventListener() {},
+    closest() { return null; },
     querySelector() { return null; },
     querySelectorAll() { return []; },
+    appendChild() {},
+    replaceWith() {},
     focus() { ctx.document.activeElement = this; },
   });
+  const localStorageMock = storageThrows
+    ? {
+        getItem() { throw new Error("SecurityError: storage blocked"); },
+        setItem() { throw new Error("SecurityError: storage blocked"); },
+      }
+    : { getItem: () => null, setItem: () => {} };
   const ctx = {
     console,
     Math,
@@ -55,12 +68,24 @@ function loadControlPanel() {
     clearInterval,
     requestAnimationFrame: () => 0,
     CSS: { escape: (s) => String(s).replace(/["\\]/g, "\\$&") },
-    localStorage: { getItem: () => null, setItem: () => {} },
+    localStorage: localStorageMock,
     document: {
       readyState: "loading",
       activeElement: null,
       body: makeEl("body"),
-      addEventListener: () => {},
+      addEventListener: (type, fn) => {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      createElement: (tag) => ({
+        tagName: tag.toUpperCase(),
+        style: {},
+        attrs: {},
+        innerHTML: "",
+        content: { firstElementChild: makeEl("div") },
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        remove() {},
+      }),
       querySelector: (sel) => elements.get(sel) || null,
       querySelectorAll: () => [],
       getElementById: (id) => elements.get("#" + id) || null,
@@ -68,6 +93,7 @@ function loadControlPanel() {
     },
     window: undefined,
     _elements: elements,
+    _listeners: listeners,
     _makeEl: makeEl,
   };
   vm.createContext(ctx);
@@ -77,6 +103,7 @@ function loadControlPanel() {
   }
   ctx.esc = vm.runInContext("esc", ctx);
   ctx.STATE = vm.runInContext("STATE", ctx);
+  ctx.SIM = vm.runInContext("SIM", ctx);
   ctx.ICON = vm.runInContext("ICON", ctx);
   ctx.RECIPES = vm.runInContext("RECIPES", ctx);
   return ctx;
@@ -157,16 +184,212 @@ test("kindMeta and activeBaseline never throw on fuzzed recipe shapes", () => {
   );
 });
 
-test("control-panel standalone build contains no unescaped inline script closers", () => {
+test("control-panel standalone build parses cleanly via node:vm, preserves selEsc, and matches CSP hashes", () => {
+  const srcHtml = fs.readFileSync(path.join(ROOT, "app", "index.html"), "utf8");
+  assert.match(srcHtml, /http-equiv="Content-Security-Policy"/);
+  assert.match(srcHtml, /script-src 'self'/);
+  assert.ok(!srcHtml.includes("script-src 'unsafe-inline'"));
+  assert.ok(!srcHtml.toLowerCase().includes("<script>"), "index.html must not contain inline scripts");
+
   const html = fs.readFileSync(path.join(ROOT, "app", "dist", "control-panel.html"), "utf8");
-  const segments = html.split("<script>").slice(1);
-  assert.ok(segments.length >= 3, "expected inlined data, engine, and ui scripts");
-  for (const seg of segments) {
-    const endIdx = seg.indexOf("</script>");
-    assert.ok(endIdx > 0, "expected closing script tag for inlined script");
-    const body = seg.slice(0, endIdx);
-    assert.ok(!body.includes("<!--"), "inlined script must escape HTML comment opener");
+  assert.ok(html.includes("'\\\\$&'"), "selEsc replacement must preserve literal '\\$&'");
+  const cspMatch = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/);
+  assert.ok(cspMatch, "standalone bundle must include CSP meta tag");
+  const csp = cspMatch[1];
+  assert.ok(!/script-src[^;]*'unsafe-inline'/.test(csp), "standalone CSP script-src must not allow unsafe-inline");
+
+  const scripts = [];
+  const openTag = "<script>";
+  const closeTag = "</script>";
+  let cursor = 0;
+  while (true) {
+    const start = html.indexOf(openTag, cursor);
+    if (start === -1) break;
+    const bodyStart = start + openTag.length;
+    const end = html.indexOf(closeTag, bodyStart);
+    assert.ok(end !== -1, "unterminated inline script tag in standalone bundle");
+    scripts.push(html.slice(bodyStart, end));
+    cursor = end + closeTag.length;
   }
+  assert.equal(scripts.length, 3, "expected 3 inlined scripts (data, engine, ui)");
+  for (let i = 0; i < scripts.length; i++) {
+    const body = scripts[i];
+    assert.ok(!body.includes("<!--"), "inlined script must escape HTML comment opener");
+    assert.doesNotThrow(() => new vm.Script(body, { filename: `bundle-script-${i}.js` }));
+    const digest = crypto.createHash("sha256").update(body, "utf8").digest("base64");
+    assert.ok(csp.includes(`'sha256-${digest}'`), `CSP missing SHA-256 hash for inline script ${i}`);
+  }
+});
+
+test("security: instrument and card escape arbitrary telemetry and delta strings", () => {
+  const local = loadControlPanel();
+  const modifier = local.RECIPES.find((r) => r.kind === "modifier");
+  const producer = local.RECIPES.find((r) => r.kind === "batch-producer");
+  const xssArb = fc.oneof(
+    fc.constant('<img src=x onerror="alert(1)">'),
+    fc.constant('</script><script>alert(1)</script>'),
+    fc.constant('" onmouseover="alert(1)" x="'),
+    fc.string(),
+  );
+
+  fc.assert(
+    fc.property(xssArb, xssArb, (a, b) => {
+      const modHtml = local.instrument(modifier, {
+        state: "applied",
+        steps: [],
+        telemetry: { delta: [{ at: a, pct: b }] },
+      });
+      assert.ok(!modHtml.toLowerCase().includes("<script"), "modifier instrument must escape <script");
+      assert.ok(!modHtml.toLowerCase().includes("<img"), "modifier instrument must escape <img");
+      assert.ok(!modHtml.includes("NaN%"), "modifier bar width must not produce NaN%");
+
+      const prodHtml = local.instrument(producer, {
+        state: "done",
+        steps: [{ dur: 1000 }],
+        telemetry: { bpw: a, bpwCeil: b },
+        fileHash: "sha256:test",
+      });
+      assert.ok(!prodHtml.toLowerCase().includes("<script"), "producer instrument must escape <script");
+      assert.ok(!prodHtml.toLowerCase().includes("<img"), "producer instrument must escape <img");
+      assert.ok(!prodHtml.includes("NaN%"), "producer meter width must not produce NaN%");
+
+      const cardHtml = local.card({ ...modifier, deltas: [{ at: a, pct: b }] }, modifier.id);
+      assert.ok(!cardHtml.toLowerCase().includes("<script"), "card delta must escape <script");
+      assert.ok(!cardHtml.toLowerCase().includes("<img"), "card delta must escape <img");
+    }),
+    { numRuns: 80 },
+  );
+});
+
+test("robustness: zero-baseline gauges, dynamic router upstreams, rollback guard, storage error, unknown IDs", () => {
+  const local = loadControlPanel({ storageThrows: true });
+  const server = local.RECIPES.find((r) => r.kind === "launchable-server");
+
+  // 1) Zero baseline and zero VRAM ceiling never emit NaN or Infinity
+  const gHtml = local.serverGauges(server, {
+    telemetry: {
+      axis: "tok_s",
+      baseline: { model: "M", value: 0, unit: "tok/s", bound: "lower" },
+      value: 100,
+      history: [100],
+      vram: 10,
+      vramCeiling: 0,
+      temp: 50,
+      power: 200,
+    },
+  });
+  assert.ok(!gHtml.includes("NaN"));
+  assert.ok(!gHtml.includes("Infinity"));
+
+  // 2) Dynamic router-fleet upstreams (0, 1, and 3 upstreams)
+  const router = local.RECIPES.find((r) => r.kind === "router-fleet");
+  assert.equal(local.runPlan({ ...router, upstreams: [] }).steps.length, 1);
+  assert.equal(local.runPlan({ ...router, upstreams: [{ id: "u1", name: "U1", order: 1 }] }).steps.length, 2);
+  assert.equal(
+    local.runPlan({
+      ...router,
+      upstreams: [
+        { id: "u1", name: "U1", order: 1 },
+        { id: "u2", name: "U2", order: 2 },
+        { id: "u3", name: "U3", order: 3 },
+      ],
+    }).steps.length,
+    4,
+  );
+
+  // 3) SIM.rollback guards overlapping calls while busy and shares _replayLedger with _teardown
+  const timers = [];
+  local.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+  local.clearTimeout = () => {};
+  const appEl = local._makeEl("div");
+  const execEl = local._makeEl("button");
+  execEl.querySelector = () => local._makeEl("span");
+  local._elements.set("#app", appEl);
+  local._elements.set("#exec", execEl);
+  local._elements.set("#readonly-banner", local._makeEl("div"));
+  local._elements.set("#theme-ico", local._makeEl("span"));
+  local._elements.set("#catalog", local._makeEl("div"));
+  local._elements.set("#catalog-state", local._makeEl("div"));
+  local._elements.set("#detail", local._makeEl("section"));
+  local._elements.set("#modal-host", local._makeEl("div"));
+  local._elements.set("#toasts", local._makeEl("div"));
+
+  const inst = local.ensureInstance(server);
+  inst.state = "halted";
+  inst.andon = { expected: "x", because: "y", recovery: { label: "r", event: "reResolve" } };
+  inst.ledger = [{ id: "a", label: "A", cmd: "a", postState: "clean" }];
+  local.SIM.rollback(server);
+  assert.equal(inst.state, "rolling-back");
+  assert.equal(inst.andon, null);
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].ms, 400);
+  // Second rollback click while busy must be ignored (no extra timers)
+  local.SIM.rollback(server);
+  assert.equal(timers.length, 1);
+
+  // _teardown uses 500ms initial delay and clears pid/andon/lineage on finish
+  timers.length = 0;
+  inst.state = "ready";
+  inst.pid = "0x123";
+  inst.lineage = { from: "a", to: "b" };
+  inst.ledger = [{ id: "stop", label: "Stop", cmd: "stop", postState: "clean" }];
+  local.SIM._teardown(server, inst);
+  assert.equal(inst.state, "tearing-down");
+  assert.equal(timers[0].ms, 500);
+  timers[0].fn(); // step(0)
+  timers[1].fn(); // step(1) -> done
+  assert.equal(inst.state, "idle");
+  assert.equal(inst.pid, null);
+  assert.equal(inst.lineage, null);
+
+  // 4) Restricted localStorage never throws in boot() or safeStorageSet()
+  assert.doesNotThrow(() => local.boot());
+  assert.equal(local.STATE.theme, "dark");
+  assert.doesNotThrow(() => local.safeStorageSet("er-theme", "light"));
+
+  // 5) Unknown recipe ID in click and input handlers never throws
+  const clickFn = local._listeners.get("click")[0];
+  const inputFn = local._listeners.get("input")[0];
+  const badBtn = { dataset: { act: "preflight", id: "nonexistent-recipe" }, closest: () => badBtn };
+  assert.doesNotThrow(() => clickFn({ target: badBtn }));
+  const badInput = { dataset: { act: "param", id: "nonexistent-recipe", key: "port" }, value: "9999", closest: () => badInput };
+  assert.doesNotThrow(() => inputFn({ target: badInput }));
+});
+
+test("a11y: modal focus restore, sibling catalog-state, locked-field button, and workflow patching", () => {
+  const local = loadControlPanel();
+  const server = local.RECIPES.find((r) => r.kind === "launchable-server");
+
+  // 1) renderCatalog renders empty/error states into #catalog-state, keeping #catalog listbox clean
+  const catEl = local._makeEl("div");
+  const catStateEl = local._makeEl("div");
+  local._elements.set("#catalog", catEl);
+  local._elements.set("#catalog-state", catStateEl);
+  local.renderCatalog(); // booting=true -> skeletons in #catalog-state
+  assert.equal(catEl.innerHTML, "");
+  assert.equal(catEl.hidden, true);
+  assert.equal(catStateEl.hidden, false);
+  assert.ok(catStateEl.innerHTML.includes("skeleton"));
+
+  // 2) configForm renders locked button outside <label> with aria-describedby
+  const formHtml = local.configForm(server);
+  assert.ok(formHtml.includes('<div class="field-head"><label for='));
+  assert.ok(formHtml.includes('<button type="button" class="lock has-tip"'));
+  assert.ok(formHtml.includes('aria-describedby="tip-'));
+  assert.ok(!/<label[^>]*>[\s\S]*tabindex="0"[\s\S]*<\/label>/.test(formHtml));
+
+  // 3) openModal/closeModal preserves opener focus without wiping #detail
+  const modalHost = local._makeEl("div");
+  local._elements.set("#modal-host", modalHost);
+  local.STATE.instances[server.id] = { pid: "0x999" };
+  const opener = local._makeEl("button");
+  opener.id = "stop-btn";
+  opener.focus();
+  assert.equal(local.document.activeElement, opener);
+  local.openModal({ type: "stop", recipeId: server.id, onConfirm: () => {} });
+  assert.ok(modalHost.innerHTML.includes("<dialog "));
+  local.closeModal();
+  assert.equal(local.document.activeElement, opener);
 });
 
 test("a11y: catalog cards have no focusable trust badges while detail badges remain focusable", () => {

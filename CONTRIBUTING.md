@@ -72,10 +72,19 @@ return a clean `BLOCKED` in the plan rather than running.
    registration step; `provider_for(recipe)` looks the backend up there:
 
    ```python
-   REGISTRY = {p.backend: p() for p in (
-       NativeWinCompile, Wsl2Docker, PortableBundle, Venv, OnnxCompile, PythonProxy, RawCmd,
-       MyBackend,                # <- add here
-   )}
+   REGISTRY = {
+       p.backend: p()
+       for p in (
+           NativeWinCompile,
+           Wsl2Docker,
+           PortableBundle,
+           Venv,
+           OnnxCompile,
+           PythonProxy,
+           RawCmd,
+           MyBackend,  # <- add here
+       )
+   }
    ```
 
    A recipe whose `backend` isn't in the registry falls back to `raw-cmd` (the opaque-launch

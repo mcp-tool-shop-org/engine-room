@@ -28,6 +28,6 @@ First commands:
 Docs & handbook:  ${docs}
 Source:           ${repo}
 
-Note: the live provisioner targets a native Windows GPU rig. Requires Python >=3.10
+Note: the live provisioner targets a native Windows GPU rig. Requires Python >=3.11
 and a separate recipe DB (set ER_RECIPES_DB). See the handbook for details.
 `);

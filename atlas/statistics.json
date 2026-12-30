@@ -69,7 +69,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "executor",
-      "qualifyingSourceCommits": 3,
+      "qualifyingSourceCommits": 4,
       "rebaseline": null
     },
     {
@@ -189,8 +189,8 @@
         "path": ".gitignore"
       },
       {
-        "commits": 3,
-        "lines": 24,
+        "commits": 4,
+        "lines": 38,
         "path": "CHANGELOG.md"
       },
       {
@@ -244,8 +244,8 @@
         "path": "app/ui.js"
       },
       {
-        "commits": 7,
-        "lines": 262,
+        "commits": 8,
+        "lines": 284,
         "path": "atlas/README.md"
       },
       {
@@ -254,18 +254,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 7,
-        "lines": 937,
+        "commits": 8,
+        "lines": 1011,
         "path": "atlas/page.json"
       },
       {
-        "commits": 7,
-        "lines": 2003,
+        "commits": 8,
+        "lines": 2227,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 7,
-        "lines": 4606,
+        "commits": 8,
+        "lines": 5160,
         "path": "atlas/structure.json"
       },
       {
@@ -274,8 +274,8 @@
         "path": "executor/README.md"
       },
       {
-        "commits": 2,
-        "lines": 4,
+        "commits": 3,
+        "lines": 6,
         "path": "executor/__init__.py"
       },
       {
@@ -309,23 +309,23 @@
         "path": "fuzz/fuzz_engine_room.py"
       },
       {
-        "commits": 2,
-        "lines": 4,
+        "commits": 3,
+        "lines": 6,
         "path": "npm/package.json"
       },
       {
-        "commits": 2,
-        "lines": 59,
+        "commits": 3,
+        "lines": 63,
         "path": "package-lock.json"
       },
       {
-        "commits": 2,
-        "lines": 14,
+        "commits": 3,
+        "lines": 16,
         "path": "package.json"
       },
       {
-        "commits": 3,
-        "lines": 21,
+        "commits": 4,
+        "lines": 23,
         "path": "pyproject.toml"
       },
       {
@@ -384,8 +384,8 @@
         "path": "tests/test_ui_fuzz.js"
       },
       {
-        "commits": 2,
-        "lines": 141,
+        "commits": 3,
+        "lines": 143,
         "path": "uv.lock"
       }
     ]
@@ -394,9 +394,9 @@
     "level": "low",
     "reason": "fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-29T21:05:42.878Z",
+  "generatedAt": "2026-12-30T00:36:35.130Z",
   "generatedFrom": {
-    "commit": "a339591d95b6d7e246c58590adbff8fb5f0e5500"
+    "commit": "6e5d9abe7f0e38b4bc86e8ba41a6a99481abd721"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -410,48 +410,48 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 5,
-      "shared": 5,
+      "either": 6,
+      "shared": 6,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 5,
-      "shared": 5,
+      "either": 6,
+      "shared": 6,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 5,
-      "shared": 5,
+      "either": 6,
+      "shared": 6,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 5,
-      "shared": 5,
+      "either": 6,
+      "shared": 6,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 5,
-      "shared": 5,
+      "either": 6,
+      "shared": 6,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 5,
-      "shared": 5,
+      "either": 6,
+      "shared": 6,
       "strength": 1
     }
   ],
   "parameters": {
-    "appliedChangesetLimit": 22,
+    "appliedChangesetLimit": 22.25,
     "changeset": 50,
     "changesetFraction": 0.25,
     "cohesionDrop": 0.2,
@@ -460,16 +460,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "both",
-    "headDate": "2026-12-29T16:01:50-05:00",
-    "inScopeFiles": 88,
+    "headDate": "2026-12-29T16:07:08-05:00",
+    "inScopeFiles": 89,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 15,
+    "qualifyingCommits": 16,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-02T21:01:50.000Z",
+    "since": "2026-07-02T21:07:08.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

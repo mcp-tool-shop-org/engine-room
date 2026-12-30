@@ -4,17 +4,29 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Verify tests and build artifacts without staging or publishing"
+        required: false
+        type: boolean
+        default: true
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  verify:
+    name: Run full CI verification suite
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: Build & verify release artifacts
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -65,40 +77,10 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  publish-npm:
-    name: Publish to npm (OIDC trusted publisher)
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      id-token: write
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Verify npm >=11.5 for OIDC trusted-publishing auth
-        run: |
-          npm --version
-          node -e "const [maj,min]=require('child_process').execSync('npm -v',{encoding:'utf8'}).trim().split('.').map(Number); if(maj<11||(maj===11&&min<5)) throw new Error('npm>=11.5 required for OIDC trusted publishing');"
-
-      - name: Publish to npm with provenance (OIDC trusted publisher)
-        working-directory: npm
-        run: npm publish --provenance --access public
-
-  release:
-    name: Sign & publish immutable GitHub Release
-    needs: [build, publish-npm]
-    if: startsWith(github.ref, 'refs/tags/')
+  stage-draft:
+    name: Stage draft GitHub Release, Cosign & SLSA
+    needs: [verify, build]
+    if: startsWith(github.ref, 'refs/tags/') && inputs.dry_run != true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -140,9 +122,54 @@ jobs:
         with:
           subject-path: 'dist/*'
 
-      - name: Upload signed assets and publish immutable release
+      - name: Upload signed assets to draft GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
+
+  publish-npm:
+    name: Publish to npm (OIDC trusted publisher)
+    needs: [verify, stage-draft]
+    if: startsWith(github.ref, 'refs/tags/') && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Verify npm >=11.5 for OIDC trusted-publishing auth
+        run: |
+          npm --version
+          node -e "const [maj,min]=require('child_process').execSync('npm -v',{encoding:'utf8'}).trim().split('.').map(Number); if(maj<11||(maj===11&&min<5)) throw new Error('npm>=11.5 required for OIDC trusted publishing');"
+
+      - name: Publish to npm with provenance (OIDC trusted publisher)
+        working-directory: npm
+        run: npm publish --provenance --access public
+
+  publish-release:
+    name: Seal immutable GitHub Release
+    needs: [verify, stage-draft, publish-npm]
+    if: startsWith(github.ref, 'refs/tags/') && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Seal draft GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
           gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft=false

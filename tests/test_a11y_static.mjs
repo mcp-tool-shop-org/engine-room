@@ -52,13 +52,16 @@ function extractBlock(css, marker) {
   assert.fail(`Unclosed CSS block for: ${marker}`);
 }
 
-test("app/index.html landmarks, heading outline, and ARIA live regions", () => {
+test("app/index.html landmarks, heading outline, CSP, catalog-state, and ARIA live regions", () => {
   const html = read("app", "index.html");
   assert.ok(html.includes('class="skip-link" href="#main"'));
   assert.ok(html.includes('<main class="main" id="main" tabindex="-1">'));
   assert.ok(html.includes("</main>"));
   assert.ok(html.includes('<h1 class="brand-name">'));
   assert.ok(html.includes('id="sr-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"'));
+  assert.ok(html.includes('http-equiv="Content-Security-Policy"'));
+  assert.ok(html.includes('id="catalog-state"'), "catalog state container must be sibling outside listbox");
+  assert.ok(!html.toLowerCase().includes("<script>"), "index.html must not contain inline scripts");
   const detailLine = html.split(/\r?\n/).find((l) => l.includes('id="detail"')) || "";
   assert.ok(!detailLine.includes("aria-live"));
   const roLine = html.split(/\r?\n/).find((l) => l.includes('id="readonly-banner"')) || "";
@@ -68,7 +71,7 @@ test("app/index.html landmarks, heading outline, and ARIA live regions", () => {
   assert.ok(execLine.includes('aria-pressed="true"'));
 });
 
-test("app/engine.js decorates all 11 inline SVGs and uses live-tick patchers", () => {
+test("app/engine.js decorates all 11 inline SVGs, uses workflow/tick patchers, and removes dead code", () => {
   const js = read("app", "engine.js");
   const iconStart = js.indexOf("const ICON = {");
   const iconEnd = js.indexOf("};", iconStart);
@@ -82,9 +85,13 @@ test("app/engine.js decorates all 11 inline SVGs and uses live-tick patchers", (
   }
   assert.ok(js.includes("patchStepProgress(recipe, inst)"));
   assert.ok(js.includes("patchTelemetry(recipe, inst)"));
+  assert.ok(js.includes("patchWorkflow(recipe, inst)"));
+  assert.ok(js.includes("openModal(modal)"));
+  assert.ok(js.includes("_replayLedger("));
+  assert.ok(!js.includes("function isSupportedKind"), "dead isSupportedKind helper must be removed");
 });
 
-test("app/ui.js enforces headings, native dialog, non-focusable card badges, and Escape tooltip dismissal", () => {
+test("app/ui.js enforces headings, native dialog, sibling lock button, catalog-state, and Escape tooltip dismissal", () => {
   const js = read("app", "ui.js");
   assert.ok(js.includes("trustBadges(r, false)"), "card() badges must be non-interactive");
   assert.ok(js.includes("trustBadges(r, true)"), "detail header badges should be interactive");
@@ -99,6 +106,11 @@ test("app/ui.js enforces headings, native dialog, non-focusable card badges, and
   assert.ok(js.includes('role="meter"'));
   assert.ok(js.includes('role="progressbar"'));
   assert.ok(js.includes("ex.setAttribute('aria-pressed'"));
+  assert.ok(js.includes('#catalog-state'));
+  assert.ok(js.includes('<button type="button" class="lock has-tip"'));
+  assert.ok(js.includes("openModal("));
+  assert.ok(js.includes("patchWorkflow("));
+  assert.ok(!js.includes("toastSeq"), "dead toastSeq counter must be removed");
 });
 
 test("app/styles.css meets WCAG 2.2 AA contrast, target sizes, 320px reflow, focus-within, and reduced motion", () => {
@@ -144,6 +156,13 @@ test("app/styles.css meets WCAG 2.2 AA contrast, target sizes, 320px reflow, foc
   assert.ok(badgeBlock.includes("min-height: 24px") && badgeBlock.includes("min-width: 24px"));
   const lockBlock = extractBlock(css, ".field .lock {");
   assert.ok(lockBlock.includes("min-height: 24px") && lockBlock.includes("min-width: 24px"));
+  const searchInputBlock = extractBlock(css, ".search input {");
+  assert.ok(searchInputBlock.includes("min-height: 36px"), "#search input must meet >= 24px target size");
+
+  // Form inputs preserve :focus-visible outline and forced-colors focus indicators
+  const fieldInputBlock = extractBlock(css, ".field input, .field select {");
+  assert.ok(!fieldInputBlock.includes("outline: none"), ".field input/select must not suppress focus outline");
+  assert.ok(css.includes("@media (forced-colors: active)"), "must include forced-colors focus indicator rules");
 
   // Tooltip hover bridge & dismissal
   assert.ok(css.includes(".badge .tip::after"));
@@ -165,12 +184,15 @@ test("app/styles.css meets WCAG 2.2 AA contrast, target sizes, 320px reflow, foc
   assert.ok(rmBlock.includes("scroll-behavior: auto !important"));
 });
 
-test("app/dist/control-panel.html includes rebuilt accessibility features and no external refs", () => {
+test("app/dist/control-panel.html includes rebuilt accessibility features, CSP, and no external refs", () => {
   const html = read("app", "dist", "control-panel.html");
   assert.ok(html.includes('class="skip-link" href="#main"'));
   assert.ok(html.includes('<main class="main" id="main" tabindex="-1">'));
   assert.ok(html.includes('<h1 class="brand-name">'));
   assert.ok(html.includes('id="sr-status"'));
+  assert.ok(html.includes('id="catalog-state"'));
+  assert.ok(html.includes('http-equiv="Content-Security-Policy"'));
+  assert.ok(html.includes("'sha256-"));
   assert.ok(html.includes('role="meter"'));
   assert.ok(html.includes('role="progressbar"'));
   assert.ok(html.includes("<dialog "));
@@ -239,26 +261,49 @@ test(".github dependabot and workflow hardening", () => {
   assert.ok(dependabot.includes('package-ecosystem: "uv"'));
   assert.ok(!dependabot.includes('package-ecosystem: "pip"'));
   assert.ok(dependabot.includes("applies-to: security-updates"));
-  assert.ok(dependabot.includes("open-pull-requests-limit: 0"));
+  assert.ok(dependabot.includes('interval: "monthly"'));
+  assert.ok(dependabot.includes("open-pull-requests-limit: 3"));
+  assert.ok(!dependabot.includes("open-pull-requests-limit: 0"), "Dependabot version updates must not be disabled");
 
   const ci = read(".github", "workflows", "ci.yml");
   assert.ok(ci.includes("persist-credentials: false"));
+  assert.ok(ci.includes("workflow_call:"));
   assert.ok(ci.includes('python-version: ["3.11", "3.12"]'));
+  assert.ok(ci.includes("timeout-minutes:"));
+  assert.ok(ci.includes("site-check:"));
   assert.ok(ci.includes("npm audit --audit-level=low"));
   assert.ok(ci.includes("tests/test_a11y_static.mjs"));
+  assert.ok(ci.includes("node app/build.mjs"));
+  assert.ok(ci.includes("git diff --exit-code app/dist/control-panel.html"));
+  assert.ok(ci.includes("ruff format --check"));
+  assert.ok(ci.includes("mypy executor verify.py"));
+  for (const m of ci.matchAll(/uses:\s*([^\s#]+)/g)) {
+    assert.match(m[1], /@[0-9a-f]{40}$/, `unpinned action in ci.yml: ${m[1]}`);
+  }
 
   const pages = read(".github", "workflows", "pages.yml");
   assert.ok(pages.includes("persist-credentials: false"));
+  assert.ok(pages.includes("cancel-in-progress: false"));
+  assert.ok(pages.includes("timeout-minutes:"));
+  assert.ok(pages.includes("cache: 'npm'"));
+  assert.ok(pages.includes("npm run check"));
 
   const release = read(".github", "workflows", "release.yml");
+  assert.ok(release.includes("verify:"));
+  assert.ok(release.includes("uses: ./.github/workflows/ci.yml"));
   assert.ok(release.includes("build:"));
+  assert.ok(release.includes("stage-draft:"));
   assert.ok(release.includes("publish-npm:"));
-  assert.ok(release.includes("release:"));
+  assert.ok(release.includes("publish-release:"));
+  assert.ok(release.includes("dry_run:"));
+  assert.ok(release.includes("needs: [verify, stage-draft]"), "publish-npm must wait for stage-draft");
+  assert.ok(release.includes("needs: [verify, stage-draft, publish-npm]"), "publish-release must seal after npm publish");
   assert.ok(release.includes("upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"));
   assert.ok(release.includes("download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"));
   assert.ok(release.includes("persist-credentials: false"));
-  // Verify every `uses:` is pinned by a 40-char SHA
+  // Verify every external `uses:` is pinned by a 40-char SHA (local ./.github/workflows/* calls cannot take @sha)
   for (const m of release.matchAll(/uses:\s*([^\s#]+)/g)) {
+    if (m[1].startsWith("./")) continue;
     assert.match(m[1], /@[0-9a-f]{40}$/, `unpinned action in release.yml: ${m[1]}`);
   }
 });
