@@ -435,15 +435,19 @@ function andonBanner(r, inst) {
 /* ---------- config form ---------- */
 function configForm(r) {
   const d = draftFor(r);
+  const val = validateDraft(r);
+  const errId = `action-err-${esc(r.id)}`;
   return `<div class="form-grid">${r.params.map(p => {
     const locked = p.locked;
     const id = `f-${esc(r.id)}-${esc(p.key)}`;
     const helpId = locked && p.help ? `tip-${esc(r.id)}-${esc(p.key)}` : '';
+    const isInvalid = !val.ok && (val.field ? val.field === p.key : !locked);
+    const errAttrs = isInvalid ? ` aria-invalid="true" aria-describedby="${errId}"` : '';
     let control;
     if (p.options) {
-      control = `<select id="${id}" data-act="param" data-id="${esc(r.id)}" data-key="${esc(p.key)}" ${locked ? 'disabled' : ''}>${p.options.map(o => `<option ${String(o) === String(d[p.key]) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      control = `<select id="${id}" data-act="param" data-id="${esc(r.id)}" data-key="${esc(p.key)}" ${locked ? 'disabled' : ''}${errAttrs}>${p.options.map(o => `<option ${String(o) === String(d[p.key]) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     } else {
-      control = `<input id="${id}" value="${esc(d[p.key])}" data-act="param" data-id="${esc(r.id)}" data-key="${esc(p.key)}" ${locked ? 'readonly' : ''} ${typeof p.value === 'number' ? 'inputmode="numeric"' : ''}>`;
+      control = `<input id="${id}" value="${esc(d[p.key])}" data-act="param" data-id="${esc(r.id)}" data-key="${esc(p.key)}" ${locked ? 'readonly' : ''} ${typeof p.value === 'number' ? 'inputmode="numeric"' : ''}${errAttrs}>`;
     }
     const lockBtn = locked
       ? `<button type="button" class="lock has-tip" aria-label="${esc(p.label)} locked"${helpId ? ` aria-describedby="${helpId}"` : ''}>locked${p.help ? `<span class="tip" id="${helpId}" role="tooltip"><span class="tip-k">default-tier</span><br>${esc(p.help)}</span>` : ''}</button>`
@@ -470,7 +474,7 @@ function instrument(r, inst) {
   if (r.kind === 'router-fleet' && inst.telemetry?.upstreams) {
     const ups = inst.telemetry.upstreams;
     return `<div class="section"><h3 class="section-h">Fleet — per-upstream health</h3>
-      <div class="panel-box"><table class="fleet"><thead><tr><th>Upstream</th><th>Order</th><th>Required</th><th>Health</th></tr></thead>
+      <div class="panel-box" tabindex="0" role="region" aria-label="Fleet — per-upstream health"><table class="fleet"><thead><tr><th scope="col">Upstream</th><th scope="col">Order</th><th scope="col">Required</th><th scope="col">Health</th></tr></thead>
       <tbody>${ups.map(u => `<tr><td>${esc(u.name)}</td><td class="order">${esc(u.order)}</td><td class="req">${u.required ? 'required' : 'optional'}</td>
         <td><span class="health-dot ${esc(u.health)}"></span><span class="mono tiny">${u.health === 'green' ? 'healthy' : u.health === 'amber' ? 'starting' : 'down'}</span></td></tr>`).join('')}</tbody></table>
       <div class="tiny muted mt12">Router stays <b>not-ready</b> until every required upstream is green. Teardown is refcounted — it stops the front only.</div></div></div>`;
@@ -516,9 +520,10 @@ function actionRow(r, inst) {
   const terminalGood = Object.hasOwn(TERMINAL_GOOD, r.kind) && st === TERMINAL_GOOD[r.kind];
 
   // A recipe_kind this build has no handler for: legible message, no dead button.
+  const errId = `action-err-${esc(r.id)}`;
   if (km.unsupported) {
     return `<div class="action-row"><button class="btn" disabled>${esc(km.verb)}</button>
-      <span class="action-hint err">${ICON.alert} Unsupported kind <span class="mono">${esc(r.kind || '?')}</span> — this Control Panel build has no plan for it. Update engine-room to run it.</span></div>`;
+      <span id="${errId}" class="action-hint err" role="alert">${ICON.alert} Unsupported kind <span class="mono">${esc(r.kind || '?')}</span> — this Control Panel build has no plan for it. Update engine-room to run it.</span></div>`;
   }
   if (offline) {
     return `<div class="action-row"><button class="btn" disabled>${esc(km.verb)}</button>
@@ -545,19 +550,41 @@ function actionRow(r, inst) {
   return `<div class="action-row">
     <button class="btn ${pfOk ? 'btn-ghost' : 'btn-cyan'} needs-exec" data-act="preflight" data-id="${esc(r.id)}">${pfOk ? 'Re-preflight' : 'Preflight'}</button>
     <button class="btn btn-primary needs-exec" data-act="run" data-id="${esc(r.id)}" ${canRun ? '' : 'disabled'}>${esc(km.verb)}${r.kind === 'modifier' ? ' to ' + esc(draftFor(r).target) : r.port ? ' :' + esc(draftFor(r).port) : ''}</button>
-    <span class="action-hint ${!val.ok ? 'err' : ''}">${!val.ok ? ICON.alert + ' ' + esc(val.why) : pfOk ? 'Preflight passed — clear to ' + esc(km.verb.toLowerCase()) + '.' : 'Run preflight to resolve the lock and probe artifacts before any long work.'}</span>
+    <span id="${errId}" class="action-hint ${!val.ok ? 'err' : ''}"${!val.ok ? ' role="alert" aria-live="assertive"' : ''}>${!val.ok ? ICON.alert + ' ' + esc(val.why) : pfOk ? 'Preflight passed — clear to ' + esc(km.verb.toLowerCase()) + '.' : 'Run preflight to resolve the lock and probe artifacts before any long work.'}</span>
   </div>`;
 }
 // Surgically refresh ONLY the polymorphic action row (validity + run button +
-// hint) in place, so a free-text param input the user is mid-keystroke in is
-// never destroyed — keeps native focus + caret. Used by the changeParam handler.
+// hint) and parameter field ARIA error links in place, so a free-text param
+// input the user is mid-keystroke in is never destroyed — keeps focus + caret.
+function syncConfigFieldAria(r) {
+  if (typeof document === 'undefined' || !document.querySelectorAll) return;
+  const val = validateDraft(r);
+  const errId = `action-err-${r.id}`;
+  const lockedByKey = Object.create(null);
+  (r.params || []).forEach(p => { lockedByKey[p.key] = !!p.locked; });
+  document.querySelectorAll(`#detail [data-act="param"][data-id="${selEsc(r.id)}"]`).forEach(el => {
+    const key = el.dataset && el.dataset.key;
+    const isInvalid = !val.ok && (val.field ? val.field === key : !lockedByKey[key]);
+    if (isInvalid) {
+      el.setAttribute('aria-invalid', 'true');
+      el.setAttribute('aria-describedby', errId);
+    } else {
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('aria-describedby');
+    }
+  });
+}
 function updateActionRow(r, inst) {
   const old = $('#detail .action-row');
   if (!old) return false;
   const tmp = document.createElement('template');
   tmp.innerHTML = actionRow(r, inst).trim();
   const next = tmp.content.firstElementChild;
-  if (next) { old.replaceWith(next); return true; }
+  if (next) {
+    old.replaceWith(next);
+    syncConfigFieldAria(r);
+    return true;
+  }
   return false;
 }
 function stateHint(r, inst) {
@@ -631,6 +658,12 @@ function renderChrome() {
   $('#app').dataset.online = STATE.online;
   document.documentElement.dataset.theme = STATE.theme;
   $('#theme-ico').innerHTML = STATE.theme === 'dark' ? ICON.sun : ICON.moon;
+  const themeBtn = $('#theme-toggle') || $('[data-act="toggle-theme"]');
+  if (themeBtn) {
+    const isLight = STATE.theme === 'light';
+    themeBtn.setAttribute('aria-pressed', String(isLight));
+    themeBtn.setAttribute('aria-label', isLight ? 'Switch to dark theme' : 'Switch to light theme');
+  }
   const ex = $('#exec'); ex.dataset.online = STATE.online;
   ex.setAttribute('aria-pressed', String(!!STATE.online));
   ex.querySelector('.exec-label').textContent = STATE.online ? 'Executor connected' : 'Offline — read-only';
@@ -761,8 +794,18 @@ function render() {
  * ========================================================================== */
 function selectRecipe(id) {
   STATE.selectedId = id;
-  $('#main').classList.add('detail-open');
+  const main = $('#main');
+  if (main) main.classList.add('detail-open');
   renderChrome(); renderCatalog(); renderDetail(true);
+  const narrow = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia('(max-width: 760px)').matches;
+  if (narrow) {
+    const target = $('#detail .detail-back') || $('#detail [data-act]') || $('#main');
+    if (target && typeof target.focus === 'function') target.focus();
+  } else {
+    const cardEl = $(`.card[data-id="${selEsc(id)}"]`);
+    if (cardEl && typeof cardEl.focus === 'function') cardEl.focus();
+  }
 }
 
 document.addEventListener('click', (e) => {
@@ -778,7 +821,17 @@ document.addEventListener('click', (e) => {
       if (cardEl && typeof cardEl.focus === 'function') cardEl.focus();
       break;
     }
-    case 'deselect': { const inst = Object.hasOwn(STATE.instances, STATE.selectedId) ? STATE.instances[STATE.selectedId] : null; if (inst) inst.andon = null; renderDetail(false); break; }
+    case 'deselect': {
+      const inst = Object.hasOwn(STATE.instances, STATE.selectedId) ? STATE.instances[STATE.selectedId] : null;
+      if (inst) inst.andon = null;
+      renderDetail(false);
+      const nextFocus = $('#detail .action-row button:not(:disabled)')
+        || $('#detail .action-row button')
+        || $('#detail .detail-back')
+        || $('#catalog .card[tabindex="0"]');
+      if (nextFocus && typeof nextFocus.focus === 'function') nextFocus.focus();
+      break;
+    }
     case 'preflight': if (r) SIM.preflight(r); break;
     case 'run': if (r) SIM.run(r); break;
     case 'reResolve': if (r) SIM.reResolve(r); break;
@@ -792,7 +845,12 @@ document.addEventListener('click', (e) => {
     case 'stop-confirm': { const cb = STATE.modal && STATE.modal.onConfirm; closeModal(cb); break; }
     case 'stop-cancel': closeModal(); break;
     case 'scrim': if (e.target === t) { closeModal(STATE.modal && STATE.modal.onCancel); } break;
-    case 'toggle-theme': STATE.theme = STATE.theme === 'dark' ? 'light' : 'dark'; safeStorageSet('er-theme', STATE.theme); renderChrome(); break;
+    case 'toggle-theme':
+      STATE.theme = STATE.theme === 'dark' ? 'light' : 'dark';
+      safeStorageSet('er-theme', STATE.theme);
+      renderChrome();
+      announce(`Switched to ${STATE.theme} theme.`);
+      break;
     case 'toggle-exec':
       STATE.online = !STATE.online;
       // Going offline must HALT in-flight simulations (clear their timers/intervals)
@@ -803,7 +861,15 @@ document.addEventListener('click', (e) => {
       break;
     case 'filter-kind': STATE.filters.kind = STATE.filters.kind === t.dataset.filterKind ? null : t.dataset.filterKind; renderChrome(); renderCatalog(); announceFilterCount(); break;
     case 'filter-flag': STATE.filters[t.dataset.filterFlag] = !STATE.filters[t.dataset.filterFlag]; renderChrome(); renderCatalog(); announceFilterCount(); break;
-    case 'clear-filters': STATE.filters = { q: '', kind: null, verified: false, resolvable: false, commercial: false }; { const sb = $('#search'); if (sb) sb.value = ''; } renderChrome(); renderCatalog(); announceFilterCount(); break;
+    case 'clear-filters': {
+      STATE.filters = { q: '', kind: null, verified: false, resolvable: false, commercial: false };
+      const sb = $('#search');
+      if (sb) sb.value = '';
+      renderChrome(); renderCatalog(); announceFilterCount();
+      const target = sb || $('#catalog .card[tabindex="0"]');
+      if (target && typeof target.focus === 'function') target.focus();
+      break;
+    }
     case 'retry-catalog': loadCatalog(); break;
   }
 });

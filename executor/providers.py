@@ -12,16 +12,15 @@ real match in preflight while run() still refuses to --execute it. The remaining
 False so the CLI says 'match=n/a — provider not implemented' instead of a misleading 'YES'.
 
 PROVISION-B-005 / BACKEND-B-004: the materialize/launch/probe BODIES live here, behind the
-contract — run() is now backend-agnostic orchestration. The shared, individually-unit-tested
-helpers (_download, _alive, _exe_under, _select_baseline, _verdict, _vram_verdict,
-_sample_vram_gb) stay in provision.py; provider methods call them via a lazy `from . import
-provision` (provision imports this module at top level, so the import is one-directional at load
-time and only resolved at call time here).
+contract — run() is backend-agnostic orchestration. Shared artifact, baseline, and VRAM helpers
+live in the leaf module `executor.artifacts`, eliminating circular imports between `providers.py`
+and `provision.py`.
 """
 
 from __future__ import annotations
 import json, os, socket, stat, subprocess, tarfile, time, urllib.parse, urllib.request, zipfile
 from typing import TYPE_CHECKING, Any, TypedDict
+from . import artifacts
 from .recipes import Recipe
 from .rig import Rig
 
@@ -32,7 +31,7 @@ _NEXT = (
     "provisioning (materialize/launch/probe) is not wired for this backend yet — native-win-compile is the first slice"
 )
 
-_DIRECT_SUFFIXES = (".zip", ".whl", ".tar.gz", ".7z")
+_DIRECT_SUFFIXES = artifacts.DIRECT_ARTIFACT_SUFFIXES
 
 _CONTROL_CHARS = ("\x00", "\r", "\n")
 
@@ -193,6 +192,10 @@ class Provider:
         """Read-only: can this backend run on this rig? (no side effects)"""
         return True, "ok"
 
+    def is_direct_artifact(self, ref: str) -> bool:
+        """Read-only: does `ref` point to a direct downloadable artifact file for this provider?"""
+        return artifacts.is_direct_artifact_url(ref)
+
     def materialize(
         self,
         recipe: Recipe,
@@ -256,19 +259,20 @@ class NativeWinCompile(Provider):
     ) -> str:
         """Vendor + extract pins into the instance dir (or reuse --from). Returns the engine dir.
 
-        PROVISION-B-001 atomicity lives inside provision._download (dest+'.part' -> os.replace
-        only after fetch+verify). An imprecise artifact (a releases PAGE, not a direct file) ANDONs
-        BEFORE any download. update(log=...) records each phase to {inst}/run.log."""
-        from . import provision
-
+        PROVISION-B-001 atomicity lives inside artifacts.download_artifact (per-call unique .part
+        -> os.replace only after fetch+verify). An imprecise artifact (a releases PAGE, not a
+        direct file) ANDONs BEFORE any download. update(log=...) records each phase to
+        {inst}/run.log."""
         if from_dir:
             if not os.path.isdir(from_dir):
                 raise RuntimeError(f"--from dir not found: {from_dir}")
             update(log=f"[materialize] reuse existing engine dir: {from_dir}")
             return from_dir
-        for ref, vpath, sha in provision._vendor_targets(recipe):
+        vendor_targets_fn = artifacts.resolve_hook("_vendor_targets", artifacts.vendor_targets)
+        download_fn = artifacts.resolve_hook("_download", artifacts.download_artifact)
+        for ref, vpath, sha in vendor_targets_fn(recipe):
             url_path = urllib.parse.urlparse(ref).path.lower()
-            if not url_path.endswith(_DIRECT_SUFFIXES):
+            if not self.is_direct_artifact(ref):
                 raise RuntimeError(
                     f"ANDON: artifact is not a direct file (a releases page): {ref}\n"
                     f"  fix the recipe's pin to a concrete asset URL, or use --from <existing dir>"
@@ -279,7 +283,7 @@ class NativeWinCompile(Provider):
                     f"  extract manually and pass --from <dir>, or pin a .zip / .tar.gz asset"
                 )
             update(log=f"[materialize] vendor {ref}")
-            h = provision._download(ref, vpath, sha)
+            h = download_fn(ref, vpath, sha)
             update(log=f"[materialize] pinned {ref} -> {vpath} (sha256 {h[:16]}…)", artifact=ref, artifact_sha=h)
             if url_path.endswith(".zip"):
                 _safe_extract_zip(vpath, inst_dir)
@@ -375,8 +379,6 @@ class NativeWinCompile(Provider):
                            not a raw JSONDecodeError.
           PROVISION-A-005: model-keyed baseline + bound-direction verdict + VRAM ceiling halt.
         """
-        from . import provision
-
         # ---- health wait (B-003 + monotonic deadline clock with adaptive polling) ----
         ok = False
         deadline = time.monotonic() + _HEALTH_TIMEOUT_S
@@ -444,8 +446,10 @@ class NativeWinCompile(Provider):
 
         # VRAM ceiling
         ceiling = rig.vram_gb
-        vram = provision._sample_vram_gb()
-        vverdict, vmsg = provision._vram_verdict(vram, ceiling)
+        sample_vram_fn = artifacts.resolve_hook("_sample_vram_gb", artifacts.sample_vram_gb)
+        vram_verdict_fn = artifacts.resolve_hook("_vram_verdict", artifacts.vram_verdict)
+        vram = sample_vram_fn()
+        vverdict, vmsg = vram_verdict_fn(vram, ceiling)
         if vverdict == "halt":
             raise RuntimeError(f"ANDON: {vmsg}")
         elif vverdict == "warn":
@@ -461,8 +465,10 @@ class NativeWinCompile(Provider):
         if not dt:
             raise RuntimeError("ANDON: zero elapsed time on the probe — cannot measure tok/s")
         toks = ntok / dt
-        b = provision._select_baseline(recipe, model)
-        passed, verdict = provision._verdict(toks, b)
+        select_baseline_fn = artifacts.resolve_hook("_select_baseline", artifacts.select_baseline)
+        verdict_fn = artifacts.resolve_hook("_verdict", artifacts.verdict)
+        b = select_baseline_fn(recipe, model)
+        passed, verdict = verdict_fn(toks, b)
         unit = (b.unit if b else recipe.axis) or "tok/s"
         update(log=f"[measure] {toks:.0f} {unit} over {dt:.1f}s ({ntok} tok)  -> {verdict}")
         if not passed:

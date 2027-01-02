@@ -13,15 +13,15 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "1de7f15c2773cba8314beecadd810cb1e425e3197db6f1a04e865132754365aa",
+          "hash": "2b187d22bed992fe06ca6125b34d95827095fe3fa913b89967c1029f34474d5c",
           "path": ".github/workflows/ci.yml"
         },
         {
-          "hash": "177f3f63b648bc4d6dde72b0c7bc2778c6167961dfba40febabe68fb4f06c64a",
+          "hash": "9982b2b2e9159e2c14942c77c2446fcd5629a79f397f9406effa5b6aaaf7e3e2",
           "path": ".github/workflows/pages.yml"
         },
         {
-          "hash": "837e831774ee957e077c5de025f8bbdd3c8c90a4e8aab1e87845d77957a19cab",
+          "hash": "f35d0dd6fafcc9f51f9eee61565dd69c44d02a857816f16fa763649637166cef",
           "path": ".github/workflows/release.yml"
         },
         {
@@ -75,15 +75,15 @@
           "path": "app/data.js"
         },
         {
-          "hash": "23c5bd507710ff724dfe265977874c4d73fdf51e762bc01a365fbc8b9d192e91",
+          "hash": "e2a3fcd3c5ced337e6f2b507370c54ffe3676529d9dd46a72f6dba8d47ac188e",
           "path": "app/dist/control-panel.html"
         },
         {
-          "hash": "a06f91b5cb75b91639805f8c8ab0d79ecf7c3ef47a86a53df79733ada58b20ce",
+          "hash": "b7dbb30aca9be7530db0b60abc5371d91d4df04618a4c13b7732b868723055a0",
           "path": "app/engine.js"
         },
         {
-          "hash": "bd6ff4e2cc6d29c1afa06050ff026dd97067b511fad2c17e7fb1fbbe125f1131",
+          "hash": "a181804dd89bd9b53332f1bf4226abeaf1d9115ce5747fdfed172cb0d33373b1",
           "path": "app/index.html"
         },
         {
@@ -161,7 +161,7 @@
           "path": "app/screenshots/capture.mjs"
         },
         {
-          "hash": "400b707df33febe275ab1cc15754618f55085ce6a9884d13a71bf53b43ac6237",
+          "hash": "af1d561f5dc558fe4719ffa8dff9e0b046884370556eda54651031c017483cf8",
           "path": "app/styles.css"
         },
         {
@@ -184,29 +184,29 @@
             {
               "in": "closeModal",
               "kind": "catch",
-              "line": 662
+              "line": 695
             },
             {
               "in": "closeModal",
               "kind": "catch",
-              "line": 667
+              "line": 700
             },
             {
               "in": "renderModal",
               "kind": "catch",
-              "line": 678
+              "line": 711
             },
             {
               "in": "renderModal",
               "kind": "catch",
-              "line": 714
+              "line": 747
             },
             {
               "kind": "catch",
-              "line": 826
+              "line": 892
             }
           ],
-          "hash": "39535e146218ccb8623b8f820dd5b169bbb5ce3eab3d7dfb5a701fdd7bc4fc25",
+          "hash": "31bb5a31f2830b778758fc85009a6b037082033d0312014765dd9ec7cc7ac43b",
           "path": "app/ui.js"
         }
       ],
@@ -274,8 +274,119 @@
         },
         {
           "constantOnly": true,
-          "hash": "abb7d42993ed7a8e20875c044590a80f86aea3a330aeb54b97fd4c633d6b5ed2",
+          "hash": "139f2dab35d5dd57a2bbec72c3008ca6f6c547201089ee247fa4d0e1337bd098",
           "path": "executor/__init__.py"
+        },
+        {
+          "exports": [
+            "download_artifact",
+            "is_direct_artifact_url",
+            "normalize_sha256",
+            "resolve_hook",
+            "sample_vram_gb",
+            "select_baseline",
+            "sha256_file",
+            "vendor_targets",
+            "verdict",
+            "vram_verdict"
+          ],
+          "failurePaths": [
+            {
+              "in": "normalize_sha256",
+              "kind": "raise",
+              "line": 61
+            },
+            {
+              "in": "redirect_request",
+              "kind": "raise",
+              "line": 101
+            },
+            {
+              "in": "_open_https_url",
+              "kind": "raise",
+              "line": 121
+            },
+            {
+              "in": "download_artifact",
+              "kind": "raise",
+              "line": 137
+            },
+            {
+              "in": "download_artifact",
+              "kind": "except",
+              "line": 147
+            },
+            {
+              "in": "download_artifact",
+              "kind": "raise",
+              "line": 151
+            },
+            {
+              "in": "download_artifact",
+              "kind": "raise",
+              "line": 171
+            },
+            {
+              "in": "download_artifact",
+              "kind": "except",
+              "line": 174
+            },
+            {
+              "in": "download_artifact",
+              "kind": "raise",
+              "line": 186
+            },
+            {
+              "in": "download_artifact",
+              "kind": "raise",
+              "line": 199
+            },
+            {
+              "in": "download_artifact",
+              "kind": "except",
+              "line": 202
+            },
+            {
+              "in": "download_artifact",
+              "kind": "except",
+              "line": 207
+            },
+            {
+              "in": "download_artifact",
+              "kind": "raise",
+              "line": 210
+            },
+            {
+              "in": "download_artifact",
+              "kind": "except",
+              "line": 212
+            },
+            {
+              "in": "download_artifact",
+              "kind": "except",
+              "line": 216
+            },
+            {
+              "in": "download_artifact",
+              "kind": "except",
+              "line": 221
+            },
+            {
+              "in": "download_artifact",
+              "kind": "raise",
+              "line": 223
+            },
+            {
+              "in": "sample_vram_gb",
+              "kind": "except",
+              "line": 302
+            }
+          ],
+          "hash": "0683463b83b5aaa7ddaa41122c79b7afe235ca0b9aca215498ff33d488d37bf1",
+          "importsFiles": [
+            "executor/recipes.py"
+          ],
+          "path": "executor/artifacts.py"
         },
         {
           "entry": "main",
@@ -471,167 +582,157 @@
             {
               "in": "_validate_launch_path",
               "kind": "raise",
-              "line": 79
+              "line": 78
             },
             {
               "in": "_validate_launch_path",
               "kind": "raise",
-              "line": 81
+              "line": 80
             },
             {
               "in": "_validate_archive_member_path",
               "kind": "raise",
-              "line": 88
+              "line": 87
             },
             {
               "in": "_validate_archive_member_path",
               "kind": "raise",
-              "line": 91
+              "line": 90
             },
             {
               "in": "_validate_archive_member_path",
               "kind": "raise",
-              "line": 94
+              "line": 93
             },
             {
               "in": "_safe_extract_zip",
               "kind": "raise",
-              "line": 105
+              "line": 104
             },
             {
               "in": "_safe_extract_zip",
               "kind": "raise",
-              "line": 111
+              "line": 110
             },
             {
               "in": "_safe_extract_zip",
               "kind": "raise",
-              "line": 115
+              "line": 114
             },
             {
               "in": "_safe_extract_zip",
               "kind": "raise",
-              "line": 132
+              "line": 131
             },
             {
               "in": "_safe_extract_tar_gz",
               "kind": "raise",
-              "line": 145
+              "line": 144
             },
             {
               "in": "_safe_extract_tar_gz",
               "kind": "raise",
-              "line": 150
+              "line": 149
             },
             {
               "in": "_safe_extract_tar_gz",
               "kind": "raise",
-              "line": 152
+              "line": 151
             },
             {
               "in": "_safe_extract_tar_gz",
               "kind": "raise",
-              "line": 156
+              "line": 155
             },
             {
               "in": "_safe_extract_tar_gz",
               "kind": "raise",
-              "line": 176
+              "line": 175
             },
             {
               "in": "materialize",
               "kind": "raise",
-              "line": 205
+              "line": 208
             },
             {
               "in": "launch",
               "kind": "raise",
-              "line": 218
+              "line": 221
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 231
+              "line": 234
             },
             {
               "in": "materialize",
               "kind": "raise",
-              "line": 266
+              "line": 268
             },
             {
               "in": "materialize",
               "kind": "raise",
-              "line": 272
+              "line": 276
             },
             {
               "in": "materialize",
               "kind": "raise",
-              "line": 277
+              "line": 281
             },
             {
               "in": "launch",
               "kind": "raise",
-              "line": 320
+              "line": 324
             },
             {
               "in": "launch",
               "kind": "raise",
-              "line": 326
+              "line": 330
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 388
+              "line": 390
             },
             {
               "in": "probe",
               "kind": "except",
-              "line": 406
+              "line": 408
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 413
+              "line": 415
             },
             {
               "in": "probe",
               "kind": "except",
-              "line": 433
+              "line": 435
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 434
+              "line": 436
             },
             {
               "in": "probe",
               "kind": "except",
-              "line": 437
-            },
-            {
-              "in": "probe",
-              "kind": "raise",
               "line": 439
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 442
+              "line": 441
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 450
+              "line": 444
             },
             {
               "in": "probe",
               "kind": "raise",
-              "line": 458
-            },
-            {
-              "in": "probe",
-              "kind": "raise",
-              "line": 460
+              "line": 454
             },
             {
               "in": "probe",
@@ -641,33 +742,45 @@
             {
               "in": "probe",
               "kind": "raise",
-              "line": 469
+              "line": 464
+            },
+            {
+              "in": "probe",
+              "kind": "raise",
+              "line": 466
+            },
+            {
+              "in": "probe",
+              "kind": "raise",
+              "line": 475
             },
             {
               "in": "_port_free",
               "kind": "except",
-              "line": 532
+              "line": 538
             },
             {
               "in": "_server_log_tail",
               "kind": "except",
-              "line": 557
+              "line": 563
             },
             {
               "in": "_server_log_tail",
               "kind": "except",
-              "line": 562
+              "line": 568
             }
           ],
-          "hash": "c0c863f1d1704e14f3642d301d31630d3b147e1c676bb622676c36bd7e658266",
+          "hash": "5f90a8b0bdb3bb815dbdac85388efafc3d10dce42fa0963f58845a77c5ba79cd",
           "importOrder": [
+            "executor/__init__.py",
+            "executor/artifacts.py",
             "executor/recipes.py",
             "executor/rig.py",
-            "executor/provision.py",
-            "executor/__init__.py"
+            "executor/provision.py"
           ],
           "importsFiles": [
             "executor/__init__.py",
+            "executor/artifacts.py",
             "executor/provision.py",
             "executor/recipes.py",
             "executor/rig.py"
@@ -684,249 +797,211 @@
             {
               "in": "_acquire_file_lock",
               "kind": "except",
-              "line": 123
+              "line": 152
             },
             {
               "in": "_acquire_file_lock",
               "kind": "raise",
-              "line": 125
+              "line": 154
+            },
+            {
+              "in": "_acquire_file_lock",
+              "kind": "except",
+              "line": 164
+            },
+            {
+              "in": "_acquire_file_lock",
+              "kind": "raise",
+              "line": 166
+            },
+            {
+              "in": "_acquire_file_lock",
+              "kind": "raise",
+              "line": 168
             },
             {
               "in": "_ledger_lock",
               "kind": "except",
-              "line": 169
+              "line": 208
             },
             {
               "in": "_ledger_load",
-              "kind": "raise",
-              "line": 191
-            },
-            {
-              "in": "_ledger_load",
-              "kind": "except",
-              "line": 193
-            },
-            {
-              "in": "_ledger_load",
-              "kind": "except",
-              "line": 201
-            },
-            {
-              "in": "_ledger_load",
-              "kind": "raise",
-              "line": 203
-            },
-            {
-              "in": "_ledger_save",
-              "kind": "except",
-              "line": 224
-            },
-            {
-              "in": "_ledger_save",
-              "kind": "except",
-              "line": 228
-            },
-            {
-              "in": "_ledger_save",
               "kind": "raise",
               "line": 230
             },
             {
-              "in": "_normalize_sha256",
-              "kind": "raise",
-              "line": 246
-            },
-            {
-              "in": "_sample_vram_gb",
+              "in": "_ledger_load",
               "kind": "except",
-              "line": 346
+              "line": 232
+            },
+            {
+              "in": "_ledger_load",
+              "kind": "except",
+              "line": 240
+            },
+            {
+              "in": "_ledger_load",
+              "kind": "raise",
+              "line": 242
+            },
+            {
+              "in": "_ledger_save",
+              "kind": "except",
+              "line": 263
+            },
+            {
+              "in": "_ledger_save",
+              "kind": "except",
+              "line": 267
+            },
+            {
+              "in": "_ledger_save",
+              "kind": "raise",
+              "line": 269
             },
             {
               "in": "_ensure_instance_path",
               "kind": "raise",
-              "line": 363
+              "line": 291
             },
             {
               "in": "_ensure_instance_path",
               "kind": "raise",
-              "line": 365
+              "line": 293
             },
             {
               "in": "_ensure_instance_path",
               "kind": "raise",
-              "line": 369
+              "line": 297
             },
             {
               "in": "_ensure_instance_path",
               "kind": "raise",
-              "line": 371
+              "line": 299
             },
             {
               "in": "_ensure_instance_path",
               "kind": "except",
-              "line": 382
+              "line": 310
             },
             {
               "in": "_ensure_instance_path",
               "kind": "raise",
-              "line": 383
+              "line": 311
             },
             {
               "in": "_ensure_instance_path",
               "kind": "raise",
-              "line": 385
+              "line": 313
             },
             {
               "in": "_ensure_instance_path",
               "kind": "raise",
-              "line": 387
+              "line": 315
             },
             {
               "in": "_ensure_instance_path",
               "kind": "except",
-              "line": 397
+              "line": 325
             },
             {
               "in": "_ensure_instance_path",
               "kind": "raise",
-              "line": 400
+              "line": 328
             },
             {
               "in": "_ensure_instance_path",
               "kind": "raise",
-              "line": 409
-            },
-            {
-              "in": "_download",
-              "kind": "raise",
-              "line": 536
-            },
-            {
-              "in": "_download",
-              "kind": "except",
-              "line": 546
-            },
-            {
-              "in": "_download",
-              "kind": "raise",
-              "line": 550
-            },
-            {
-              "in": "_download",
-              "kind": "raise",
-              "line": 561
-            },
-            {
-              "in": "_download",
-              "kind": "except",
-              "line": 565
-            },
-            {
-              "in": "_download",
-              "kind": "raise",
-              "line": 576
-            },
-            {
-              "in": "_download",
-              "kind": "raise",
-              "line": 589
-            },
-            {
-              "in": "_download",
-              "kind": "except",
-              "line": 592
-            },
-            {
-              "in": "_download",
-              "kind": "except",
-              "line": 598
-            },
-            {
-              "in": "_download",
-              "kind": "raise",
-              "line": 600
+              "line": 337
             },
             {
               "in": "_alive",
               "kind": "except",
-              "line": 619
+              "line": 462
             },
             {
               "in": "_path_under",
               "kind": "except",
-              "line": 675
+              "line": 518
             },
             {
               "in": "_probe_process_identity",
               "kind": "except",
-              "line": 698
+              "line": 541
             },
             {
               "in": "_probe_process_identity",
               "kind": "except",
-              "line": 708
+              "line": 551
             },
             {
               "in": "compensate",
               "kind": "except",
-              "line": 805
+              "line": 648
             },
             {
               "in": "compensate",
               "kind": "except",
-              "line": 835
+              "line": 678
             },
             {
               "in": "_run_log",
               "kind": "except",
-              "line": 864
+              "line": 707
             },
             {
               "in": "run",
               "kind": "raise",
-              "line": 897
+              "line": 740
             },
             {
               "in": "run",
               "kind": "raise",
-              "line": 902
+              "line": 744
+            },
+            {
+              "in": "run",
+              "kind": "raise",
+              "line": 768
             },
             {
               "in": "_finish_start_time_capture",
               "kind": "except",
-              "line": 943
+              "line": 803
             },
             {
               "in": "run",
               "kind": "except",
-              "line": 997
+              "line": 857
             },
             {
               "in": "run",
               "kind": "raise",
-              "line": 999
+              "line": 859
             },
             {
               "in": "run",
               "kind": "except",
-              "line": 1000
+              "line": 860
             },
             {
               "in": "run",
               "kind": "raise",
-              "line": 1006
+              "line": 866
             }
           ],
-          "hash": "a47ad7bbf620e6fac5f1834699c4ec5b99baec9b9a4841669cd84cb25128b411",
+          "hash": "efe275bfb56a567342c98e8de53e01754f9a28e0e3b75ee53ed9d9d3977fa403",
           "importOrder": [
+            "executor/__init__.py",
+            "executor/artifacts.py",
+            "executor/providers.py",
             "executor/recipes.py",
             "executor/rig.py",
-            "executor/resolve.py",
-            "executor/__init__.py",
-            "executor/providers.py"
+            "executor/resolve.py"
           ],
           "importsFiles": [
             "executor/__init__.py",
+            "executor/artifacts.py",
             "executor/providers.py",
             "executor/recipes.py",
             "executor/resolve.py",
@@ -1071,11 +1146,11 @@
           "where": [
             "caller"
           ],
-          "writes": 23
+          "writes": 22
         }
       ],
       "outsideReads": 4,
-      "outsideWrites": 23,
+      "outsideWrites": 22,
       "role": "code",
       "testRunners": [
         "pytest",
@@ -1168,7 +1243,7 @@
           "path": "npm/bin/engine-room.mjs"
         },
         {
-          "hash": "c1c195b3f05bed9d07a6d2321198479eb678885dc0def314c57132138dc713d6",
+          "hash": "7e75809536cc76e01ae602f3533b4f8df3a750c3e9e338597dbdf0f8830f8727",
           "path": "npm/package.json"
         }
       ],
@@ -1199,7 +1274,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "e2b5c5e846e458231b0a33261552025cb12f4e63352817bac6aa358e982995d6",
+          "hash": "27e0d379be773ccc504663c322a4a2c4ecf621384386a3300136d0f07dc9ba87",
           "path": "CHANGELOG.md"
         },
         {
@@ -1255,19 +1330,19 @@
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "ba9b20623a2ea300b76e6709eacf0eb2bc8d90a68472cfd3a205ca0deb477d1b",
+          "hash": "490ea2596a25d9ba1a32d9cc9f830ba56197c95088772c04e45d24305b82e313",
           "path": "package-lock.json"
         },
         {
-          "hash": "0ceec7e804f40f5034f0d7af2cfcd6faa713a9f2b9a4cc581ad1c6bf2c0b843c",
+          "hash": "4a7a0949a13dad4694f167a66cbb91e8cfb40773c4459d2975bd07dc56fd6f9f",
           "path": "package.json"
         },
         {
-          "hash": "966b328346ebe36c854ff0d170f4f58719b49da78b9527192f5ea93655bb6704",
+          "hash": "3270364b3e0a0d87e41f6364d4e9b22bac0f1f438b4b54e721652fdab98eec10",
           "path": "pyproject.toml"
         },
         {
-          "hash": "4987620bed5cae40599dbc8ac36e1c4203fc4fce736b4d58f2b2dfc3e090698a",
+          "hash": "e1fd306209c3a1892bccbb6181f4cba55d7957364543b02fb58dba4e24c5cbe6",
           "path": "uv.lock"
         },
         {
@@ -1330,7 +1405,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "240cd33f0dd83566cc25f8860ec022da57dc2f28ba145847f2cb6a66f7d40d63",
+          "hash": "4b2055e5291ef1236f101cc4d82dc71ceec074d21f31b871306def601727e634",
           "importNames": [
             {
               "form": "import",
@@ -1386,16 +1461,80 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "402f5ef4d84cc3965ccf5e08aacac1cd7134b0b829fa52374abc46fcd6398570",
+          "hash": "db15bbb43f45f492bbb5ac576e4d44c36d5b955b39816c5ac9ed5b08400452cb",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "d043828b0b3d66a39fbdb8162ec5c7d8fd59126737e86ee399bd73c573a6d055",
+          "hash": "4b02a37e8f525e7013a47ec4057963ebdb17422b21587c08ff0407ee73f55981",
           "path": "site/package.json"
         },
         {
           "hash": "1662fdb4c3ea8407f263ff36f5b0f05f12b8f2f5a963dc67bfa7177e2b023cbb",
           "path": "site/src/assets/logo.png"
+        },
+        {
+          "hash": "e40cec6485276c79c6a9423dcf45a51d1e2274b6b5a307c9e75445c3d7eb585b",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 10,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/%40astrojs/starlight",
+              "specifier": "@astrojs/starlight/components/MarkdownContent.astro",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 11,
+              "names": [
+                {
+                  "name": "wrapAccessibleTablesHtml"
+                }
+              ],
+              "purl": "pkg:npm/%40mcptoolshop/site-theme",
+              "specifier": "@mcptoolshop/site-theme/accessible-tables",
+              "typeOnly": false
+            }
+          ],
+          "packages": [
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40astrojs/starlight"
+            },
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40mcptoolshop/site-theme"
+            }
+          ],
+          "path": "site/src/components/MarkdownContent.astro"
+        },
+        {
+          "hash": "162d4923bfef0a7becac195418ada3878b4865cd056379cae5b3e90323ff6d85",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 11,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/%40astrojs/starlight",
+              "specifier": "@astrojs/starlight/components/Search.astro",
+              "typeOnly": false
+            }
+          ],
+          "packages": [
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40astrojs/starlight"
+            }
+          ],
+          "path": "site/src/components/Search.astro"
         },
         {
           "constantOnly": true,
@@ -1457,6 +1596,10 @@
         {
           "hash": "fc01219686adb660765649e9b11cde8123784e63ef0cf60f778d36bba0f0386c",
           "path": "site/src/content/docs/handbook/usage.md"
+        },
+        {
+          "hash": "fc4b6213d414a9649901bf0f2e40b90ad89b14f1f8e95c5ac970094470286c75",
+          "path": "site/src/env.d.ts"
         },
         {
           "hash": "b287d6bb8b519efedef15c56bf792c7f55d887b79bef547127b8445616421313",
@@ -1639,7 +1782,7 @@
         {
           "entry": "read",
           "entryRule": 1,
-          "hash": "b83103068a698e01d71a490192c9567e034b500bfbaa4d943cce8fdc37cef23d",
+          "hash": "adc1d8d5482000d7aa1da27faf0ff84cab04fd5752384e055bf5961de48c04ca",
           "names": [
             "app/build.mjs",
             "app/data.js",
@@ -1704,7 +1847,7 @@
           "testFramework": "unittest"
         },
         {
-          "hash": "f6da29fe4b6b9b60e2e590ec70ada0d8c9e804c9d56983480d42477b8b249095",
+          "hash": "0262d2cadaafafdc34c7364a3453c224a7595e0f9d7838e0f6c6ec1b807b530b",
           "importOrder": [
             "tests/_fixtures.py",
             "executor/__init__.py",
@@ -1732,7 +1875,7 @@
         {
           "entry": "loadControlPanel",
           "entryRule": 1,
-          "hash": "475c711bbbbd88a88ada6851b438b75084e8074567fcc5ce0f95dcdf3166afcf",
+          "hash": "ae797bf695201bc02450a2cc8fc51dbe59ee433bf89cd33e7d4ce33f582ccb4d",
           "importNames": [
             {
               "form": "import",
@@ -1888,7 +2031,15 @@
           "programs": [
             "python"
           ],
-          "step": "Run the stdlib test suite and verify.py"
+          "step": "Run the stdlib test suite"
+        },
+        {
+          "dir": "",
+          "job": "test",
+          "programs": [
+            "python"
+          ],
+          "step": "Run verify.py"
         },
         {
           "dir": "",
@@ -1913,6 +2064,38 @@
             "ls"
           ],
           "step": "Show built artifacts"
+        },
+        {
+          "dir": "",
+          "job": "test-windows",
+          "programs": [
+            "uv"
+          ],
+          "step": "Install locked dev toolchain"
+        },
+        {
+          "dir": "",
+          "job": "test-windows",
+          "programs": [
+            "uv"
+          ],
+          "step": "Run pytest with warnings as errors"
+        },
+        {
+          "dir": "",
+          "job": "test-windows",
+          "programs": [
+            "python"
+          ],
+          "step": "Run the stdlib test suite"
+        },
+        {
+          "dir": "",
+          "job": "test-windows",
+          "programs": [
+            "python"
+          ],
+          "step": "Run verify.py"
         },
         {
           "dir": "site",
@@ -1991,6 +2174,34 @@
         },
         {
           "basis": "declared",
+          "name": "test-windows",
+          "runsOn": [
+            {
+              "labels": [
+                "windows-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "os": "win32"
+              }
+            }
+          ],
+          "setup": [
+            {
+              "ranges": [
+                {
+                  "from": "3.12",
+                  "range": ">=3.12.0 <3.13.0-0"
+                }
+              ],
+              "step": "Set up Python 3.12",
+              "uses": "actions/setup-python",
+              "version": "3.12"
+            }
+          ]
+        },
+        {
+          "basis": "declared",
           "name": "site-check",
           "runsOn": [
             {
@@ -2046,7 +2257,7 @@
         {
           "boundary": "executor",
           "depth": 0,
-          "files": 7
+          "files": 8
         },
         {
           "boundary": "fuzz",
@@ -2066,7 +2277,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 5
+          "files": 8
         },
         {
           "boundary": "tests",
@@ -2097,6 +2308,12 @@
         },
         {
           "job": "test",
+          "path": "executor/cli.py",
+          "runKind": "executes",
+          "via": "verify.py"
+        },
+        {
+          "job": "test-windows",
           "path": "executor/cli.py",
           "runKind": "executes",
           "via": "verify.py"
@@ -2138,6 +2355,14 @@
           "via": "unittest"
         },
         {
+          "directory": true,
+          "job": "test-windows",
+          "matched": true,
+          "path": "tests/",
+          "runKind": "executes",
+          "via": "unittest"
+        },
+        {
           "job": "test",
           "path": "tests/test_a11y_static.mjs",
           "runKind": "executes"
@@ -2149,6 +2374,11 @@
         },
         {
           "job": "test",
+          "path": "verify.py",
+          "runKind": "executes"
+        },
+        {
+          "job": "test-windows",
           "path": "verify.py",
           "runKind": "executes"
         }
@@ -2192,7 +2422,19 @@
           "files": 7,
           "job": "test",
           "runner": "unittest",
-          "step": "Run the stdlib test suite and verify.py"
+          "step": "Run the stdlib test suite"
+        },
+        {
+          "files": 3,
+          "job": "test-windows",
+          "runner": "pytest",
+          "step": "Run pytest with warnings as errors"
+        },
+        {
+          "files": 7,
+          "job": "test-windows",
+          "runner": "unittest",
+          "step": "Run the stdlib test suite"
         }
       ],
       "triggers": [
@@ -2200,6 +2442,9 @@
           "event": "pull_request"
         },
         {
+          "branches": [
+            "main"
+          ],
           "event": "push",
           "paths": [
             ".github/workflows/**",
@@ -2242,6 +2487,14 @@
             "npm"
           ],
           "step": "Install site dependencies"
+        },
+        {
+          "dir": "site",
+          "job": "build",
+          "programs": [
+            "npm"
+          ],
+          "step": "Audit site dependencies"
         },
         {
           "dir": "site",
@@ -2325,7 +2578,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 5
+          "files": 8
         }
       ],
       "readers": [],
@@ -2383,141 +2636,34 @@
       "usesWorkflowToken": false
     },
     {
-      "checksCount": 3,
+      "checksCount": 6,
       "commands": [
         {
           "dir": "",
-          "job": "verify/changes",
+          "job": "verify",
           "programs": [
-            "echo",
-            "git",
-            "grep",
-            "printf"
+            "npm",
+            "uv"
           ],
-          "step": "Check whether site/ or CI workflow changed"
+          "step": "Install locked dependencies"
         },
         {
           "dir": "",
-          "job": "verify/test",
+          "job": "verify",
           "programs": [
             "uv"
           ],
-          "step": "Install locked dev toolchain"
+          "step": "Verify Python lint, format, mypy, and pytest"
         },
         {
           "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "npm"
-          ],
-          "step": "Install and run JS fast-check fuzz suite"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "node"
-          ],
-          "step": "Run static WCAG accessibility lint"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
+          "job": "verify",
           "programs": [
             "git",
-            "node"
-          ],
-          "step": "Verify control-panel standalone bundle build and script syntax"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "cd",
             "node",
             "npm"
           ],
-          "step": "Smoke-check npm discovery wrapper"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "npx"
-          ],
-          "step": "Atlas check"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "uv"
-          ],
-          "step": "Lint with ruff"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "uv"
-          ],
-          "step": "Check formatting with ruff"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "uv"
-          ],
-          "step": "Type-check with mypy"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "uv"
-          ],
-          "step": "Run pytest with warnings as errors"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "python"
-          ],
-          "step": "Run the stdlib test suite and verify.py"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "python"
-          ],
-          "step": "Dependency scan — assert the stdlib-only invariant (zero third-party deps)"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "uv"
-          ],
-          "step": "Build wheel + sdist"
-        },
-        {
-          "dir": "",
-          "job": "verify/test",
-          "programs": [
-            "ls"
-          ],
-          "step": "Show built artifacts"
-        },
-        {
-          "dir": "site",
-          "job": "verify/site-check",
-          "programs": [
-            "npm"
-          ],
-          "step": "Install, audit, check, and build documentation site"
+          "step": "Verify JS fuzz, a11y, and control-panel build"
         },
         {
           "dir": "",
@@ -2593,9 +2739,6 @@
           "step": "Seal draft GitHub Release"
         }
       ],
-      "conditional": [
-        "verify/site-check"
-      ],
       "elsewhere": [],
       "file": ".github/workflows/release.yml",
       "gated": [
@@ -2624,23 +2767,7 @@
       "jobs": [
         {
           "basis": "declared",
-          "name": "verify/changes",
-          "runsOn": [
-            {
-              "labels": [
-                "ubuntu-latest"
-              ],
-              "platform": {
-                "cpu": "x64",
-                "libc": "glibc",
-                "os": "linux"
-              }
-            }
-          ]
-        },
-        {
-          "basis": "declared",
-          "name": "verify/test",
+          "name": "verify",
           "runsOn": [
             {
               "labels": [
@@ -2657,17 +2784,13 @@
             {
               "ranges": [
                 {
-                  "from": "3.11",
-                  "range": ">=3.11.0 <3.12.0-0"
-                },
-                {
                   "from": "3.12",
                   "range": ">=3.12.0 <3.13.0-0"
                 }
               ],
-              "step": "Set up Python ${{ matrix.python-version }}",
+              "step": "1",
               "uses": "actions/setup-python",
-              "version": "${{ matrix.python-version }}"
+              "version": "3.12"
             },
             {
               "ranges": [
@@ -2676,36 +2799,7 @@
                   "range": ">=24.0.0 <25.0.0-0"
                 }
               ],
-              "step": "Set up Node",
-              "uses": "actions/setup-node",
-              "version": "24"
-            }
-          ]
-        },
-        {
-          "basis": "declared",
-          "name": "verify/site-check",
-          "runsOn": [
-            {
-              "labels": [
-                "ubuntu-latest"
-              ],
-              "platform": {
-                "cpu": "x64",
-                "libc": "glibc",
-                "os": "linux"
-              }
-            }
-          ],
-          "setup": [
-            {
-              "ranges": [
-                {
-                  "from": "24",
-                  "range": ">=24.0.0 <25.0.0-0"
-                }
-              ],
-              "step": "Set up Node",
+              "step": "3",
               "uses": "actions/setup-node",
               "version": "24"
             }
@@ -2807,7 +2901,7 @@
       ],
       "mentions": [
         {
-          "job": "verify/test",
+          "job": "verify",
           "path": "app/dist/control-panel.html"
         },
         {
@@ -2816,10 +2910,6 @@
         },
         {
           "job": "build",
-          "path": "pyproject.toml"
-        },
-        {
-          "job": "verify/test",
           "path": "pyproject.toml"
         }
       ],
@@ -2840,7 +2930,7 @@
         {
           "boundary": "executor",
           "depth": 0,
-          "files": 7
+          "files": 8
         },
         {
           "boundary": "fuzz",
@@ -2856,11 +2946,6 @@
           "boundary": "root",
           "depth": 0,
           "files": 1
-        },
-        {
-          "boundary": "site",
-          "depth": 0,
-          "files": 5
         },
         {
           "boundary": "tests",
@@ -2879,25 +2964,19 @@
       ],
       "runs": [
         {
-          "job": "verify/test",
+          "job": "verify",
           "path": "app/build.mjs",
           "runKind": "executes"
         },
         {
           "directory": true,
-          "job": "verify/test",
+          "job": "verify",
           "path": "executor/",
           "runKind": "checks"
         },
         {
-          "job": "verify/test",
-          "path": "executor/cli.py",
-          "runKind": "executes",
-          "via": "verify.py"
-        },
-        {
           "directory": true,
-          "job": "verify/test",
+          "job": "verify",
           "matched": true,
           "path": "fuzz/",
           "runKind": "checks",
@@ -2909,50 +2988,57 @@
           "runKind": "checks"
         },
         {
-          "job": "verify/test",
-          "path": "npm/bin/engine-room.mjs",
-          "runKind": "checks"
-        },
-        {
-          "job": "verify/site-check",
+          "job": "verify",
           "matched": true,
-          "path": "site/astro.config.mjs",
-          "runKind": "executes",
-          "via": "astro build"
+          "path": "tests/__init__.py",
+          "runKind": "checks",
+          "via": "ruff"
         },
         {
-          "directory": true,
-          "job": "verify/site-check",
+          "job": "verify",
           "matched": true,
-          "path": "site/src/",
-          "runKind": "executes",
-          "via": "astro build"
+          "path": "tests/_fixtures.py",
+          "runKind": "checks",
+          "via": "ruff"
         },
         {
-          "directory": true,
-          "job": "verify/test",
-          "matched": true,
-          "path": "tests/",
-          "runKind": "executes",
-          "via": "unittest"
-        },
-        {
-          "job": "verify/test",
+          "job": "verify",
           "path": "tests/test_a11y_static.mjs",
           "runKind": "executes"
         },
         {
-          "job": "verify/test",
+          "job": "verify",
+          "matched": true,
+          "path": "tests/test_backend.py",
+          "runKind": "executes",
+          "via": "pytest"
+        },
+        {
+          "job": "verify",
+          "matched": true,
+          "path": "tests/test_fuzz_corpus.py",
+          "runKind": "executes",
+          "via": "pytest"
+        },
+        {
+          "job": "verify",
+          "matched": true,
+          "path": "tests/test_provision.py",
+          "runKind": "executes",
+          "via": "pytest"
+        },
+        {
+          "job": "verify",
           "path": "tests/test_ui_fuzz.js",
           "runKind": "executes"
         },
         {
-          "job": "verify/test",
+          "job": "verify",
           "path": "verify.py",
-          "runKind": "executes"
+          "runKind": "checks"
         }
       ],
-      "runsCount": 11,
+      "runsCount": 12,
       "secrets": [
         "GITHUB_TOKEN"
       ],
@@ -2969,41 +3055,25 @@
       "stages": [],
       "tests": [
         {
+          "files": 3,
+          "job": "verify",
+          "runner": "pytest",
+          "step": "Verify Python lint, format, mypy, and pytest"
+        },
+        {
           "files": 1,
-          "job": "verify/test",
+          "job": "verify",
           "runner": "node --test",
-          "step": "Install and run JS fast-check fuzz suite",
+          "step": "Verify JS fuzz, a11y, and control-panel build",
           "through": [
-            ".github/workflows/ci.yml",
             "npm test"
           ]
         },
         {
           "files": 1,
-          "job": "verify/test",
+          "job": "verify",
           "runner": "node --test",
-          "step": "Run static WCAG accessibility lint",
-          "through": [
-            ".github/workflows/ci.yml"
-          ]
-        },
-        {
-          "files": 3,
-          "job": "verify/test",
-          "runner": "pytest",
-          "step": "Run pytest with warnings as errors",
-          "through": [
-            ".github/workflows/ci.yml"
-          ]
-        },
-        {
-          "files": 7,
-          "job": "verify/test",
-          "runner": "unittest",
-          "step": "Run the stdlib test suite and verify.py",
-          "through": [
-            ".github/workflows/ci.yml"
-          ]
+          "step": "Verify JS fuzz, a11y, and control-panel build"
         }
       ],
       "triggers": [
@@ -3158,7 +3228,7 @@
         {
           "boundary": "executor",
           "depth": 0,
-          "files": 7
+          "files": 8
         }
       ],
       "readers": [],
@@ -3217,8 +3287,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "6e5d9abe7f0e38b4bc86e8ba41a6a99481abd721",
-    "tracked": 84
+    "commit": "6b2d227a62dc509806851eabe5842b053416ca96",
+    "tracked": 88
   },
   "landings": [
     {
@@ -3439,7 +3509,7 @@
       "path": "npm/package.json",
       "role": "other",
       "roleFrom": "no workspace lists it and no install step Atlas reads runs in its directory",
-      "version": "1.0.3"
+      "version": "1.0.6"
     },
     {
       "name": "engine-room-dev",
@@ -3447,7 +3517,7 @@
       "private": true,
       "role": "root",
       "roleFrom": "the root manifest",
-      "version": "1.0.3"
+      "version": "1.0.6"
     },
     {
       "name": "site",
@@ -3552,7 +3622,7 @@
       "name": "@mcptoolshop/engine-room",
       "purl": "pkg:npm/%40mcptoolshop/engine-room",
       "repository": "https://github.com/mcp-tool-shop-org/engine-room",
-      "version": "1.0.3"
+      "version": "1.0.6"
     }
   ],
   "submodules": [],

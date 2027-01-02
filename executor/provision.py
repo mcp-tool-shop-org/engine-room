@@ -20,11 +20,24 @@ import concurrent.futures
 import contextlib
 import csv
 from datetime import datetime, timedelta, timezone
-import hashlib, io, json, logging, os, re, shutil, subprocess, sys, tempfile, threading, time
-import urllib.parse, urllib.request
+import errno, io, json, logging, os, re, shutil, subprocess, sys, tempfile, threading, time
 from dataclasses import dataclass, field
 from typing import Any, Protocol, TypedDict
-from .recipes import Baseline, Recipe, validate_slug
+from . import artifacts, providers
+from .artifacts import (
+    DIRECT_ARTIFACT_SUFFIXES,
+    HttpsOnlyRedirectHandler as _HttpsOnlyRedirectHandler,
+    download_artifact as _download,
+    is_direct_artifact_url,
+    normalize_sha256 as _normalize_sha256,
+    sample_vram_gb as _sample_vram_gb,
+    select_baseline as _select_baseline,
+    sha256_file as _sha256_file,
+    vendor_targets as _vendor_targets,
+    verdict as _verdict,
+    vram_verdict as _vram_verdict,
+)
+from .recipes import Recipe, validate_slug
 from .rig import Rig
 from .resolve import resolve, ResolveResult
 
@@ -32,14 +45,30 @@ ER_ROOT = os.environ.get("ER_HOME", os.path.join(os.path.expanduser("~"), ".engi
 LEDGER = os.path.join(ER_ROOT, "ledger.json")
 
 _LOG = logging.getLogger(__name__)
-_DOWNLOAD_TIMEOUT = 60.0
-_MAX_DOWNLOAD_BYTES = 4 * 1024 * 1024 * 1024
-_DOWNLOAD_CHUNK_BYTES = 1 << 20
-_ALLOWED_DOWNLOAD_SCHEMES = frozenset({"https"})
-_SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+_DOWNLOAD_TIMEOUT = artifacts._DOWNLOAD_TIMEOUT
+_MAX_DOWNLOAD_BYTES = artifacts._MAX_DOWNLOAD_BYTES
+_DOWNLOAD_CHUNK_BYTES = artifacts._DOWNLOAD_CHUNK_BYTES
+_ALLOWED_DOWNLOAD_SCHEMES = artifacts._ALLOWED_DOWNLOAD_SCHEMES
+_SHA256_RE = artifacts._SHA256_RE
 _LOCK_TIMEOUT = 30.0
 _LEDGER_THREAD_LOCK = threading.RLock()
 _LEDGER_LOCK_DEPTH = threading.local()
+_ACTIVE_LEDGER_STATES = frozenset({"starting", "ready", "stop-failed"})
+
+# Keep re-exported artifact helpers referenced for callers and static linters.
+_ARTIFACT_REEXPORTS = (
+    DIRECT_ARTIFACT_SUFFIXES,
+    _HttpsOnlyRedirectHandler,
+    _download,
+    is_direct_artifact_url,
+    _normalize_sha256,
+    _sample_vram_gb,
+    _select_baseline,
+    _sha256_file,
+    _vendor_targets,
+    _verdict,
+    _vram_verdict,
+)
 
 
 class ArtifactRecord(TypedDict):
@@ -127,7 +156,17 @@ def _acquire_file_lock(f: io.BufferedRandom) -> None:
     else:
         import fcntl
 
-        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        deadline = time.monotonic() + _LOCK_TIMEOUT
+        while True:
+            try:
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except OSError as ex:
+                if ex.errno not in (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK):
+                    raise
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(f"timed out acquiring ledger lock after {_LOCK_TIMEOUT}s")
+                time.sleep(0.01)
 
 
 def _release_file_lock(f: io.BufferedRandom) -> None:
@@ -238,117 +277,6 @@ def _ledger_put(iid: str, entry: dict[str, Any] | LedgerEntry) -> None:
 
 
 # ---------------------------------------------------------------- plan (dry-run)
-def _normalize_sha256(sha: str | None) -> str | None:
-    """Validate an optional sha256 pin. None/''/'<sha256>' -> None; malformed -> RuntimeError."""
-    if sha is None or sha in ("", "<sha256>"):
-        return None
-    if not isinstance(sha, str) or not _SHA256_RE.fullmatch(sha):
-        raise RuntimeError(f"ANDON: invalid sha256 pin (must be 64 hex chars): {sha!r}")
-    return sha.lower()
-
-
-def _vendor_targets(recipe: Recipe) -> list[tuple[str, str, str | None]]:
-    cache = os.path.join(ER_ROOT, "artifact-cache")
-    out: list[tuple[str, str, str | None]] = []
-    for a in recipe.artifacts:
-        if isinstance(a.sha256, str) and _SHA256_RE.fullmatch(a.sha256):
-            key = a.sha256.lower()[:16]
-        else:
-            key = hashlib.sha256(a.ref.encode("utf-8")).hexdigest()[:16]
-        out.append((a.ref, os.path.join(cache, key), a.sha256))
-    return out
-
-
-def _select_baseline(recipe: Recipe, model: str | None) -> Baseline | None:
-    """EXTERNAL_VERIFIER gate input: pick the baseline to judge against.
-
-    Select by (axis AND model) when a model is given — comparing tok/s against an arbitrary
-    OTHER model's number is not a verdict, it's noise (PROVISION-A-005). When no model is
-    given (or the running model has no recorded baseline) we cannot honestly threshold, so we
-    return None == record-only. The lone exception: a single model-independent baseline (model
-    is NULL) on the axis can match regardless of the running model."""
-    axis = recipe.axis or "tok_s"
-    on_axis = [b for b in recipe.baselines if b.axis == axis]
-    if not on_axis:
-        return None
-    indep = [b for b in on_axis if b.model in (None, "")]
-    if model is not None:
-        exact = [b for b in on_axis if b.model == model]
-        if exact:
-            return exact[0]
-        # no exact match -> a single model-independent (NULL-model) baseline applies to any
-        # running model (the documented contract). Otherwise we cannot honestly threshold.
-        if len(indep) == 1:
-            return indep[0]
-        return None
-    # no model given: a single model-independent (NULL-model) baseline is the honest fallback —
-    # it judges any running model, so absence of a named model does not block it (IF-8).
-    if len(indep) == 1:
-        return indep[0]
-    # otherwise only honest if there is exactly ONE candidate to judge against on the axis.
-    if len(on_axis) == 1:
-        return on_axis[0]
-    return None
-
-
-def _verdict(measured: float, baseline: Baseline | None) -> tuple[bool, str]:
-    """Judge a measurement against a baseline, honoring bound direction (PROVISION-A-005):
-    'lower' axes (tok/s, higher-is-better) PASS on measured >= value; 'upper' axes
-    (s/img, lower-is-better) PASS on measured <= value. No baseline -> record-only (never halts)."""
-    if baseline is None:
-        return True, "record-only (no model-keyed baseline)"
-    val = baseline.value or 0
-    bound = (baseline.bound or "lower").lower()
-    if bound == "upper":
-        ok = measured <= val
-        return ok, ("PASS" if ok else f"ABOVE ceiling {val} {baseline.unit or ''}".rstrip())
-    ok = measured >= val
-    return ok, ("PASS" if ok else f"BELOW baseline {val} {baseline.unit or ''}".rstrip())
-
-
-def _vram_verdict(sample: float | None, ceiling: float | None) -> tuple[str, str]:
-    """Pure VRAM-ceiling decision (EXTERNAL_VERIFIER measure gate — PROVISION-A-005 / IF-7).
-
-    Returns (verdict, msg) where verdict is one of:
-      'halt' -> sample is a real number AND breaches the ceiling. run() raises ANDON.
-      'warn' -> sample is None (could not sample). Absence of evidence is NOT a pass — the
-                ceiling is UNVERIFIED, so we warn rather than silently green-light (honesty half).
-      'ok'   -> sample is a real number AND is at/under the ceiling, OR there is no ceiling to
-                enforce (ceiling is None) and we DID get a sample.
-
-    Note the asymmetry: a None *sample* warns (we can't see VRAM); a None *ceiling* with a real
-    sample is 'ok' (nothing to enforce against, but we observed VRAM)."""
-    if sample is None:
-        return "warn", "could not sample VRAM (nvidia-smi unavailable) — ceiling unverified"
-    if ceiling is not None and sample > ceiling:
-        return "halt", f"peak VRAM {sample} GB breached the {ceiling} GB ceiling"
-    return "ok", f"peak VRAM {sample} GB <= {ceiling} GB ceiling"
-
-
-def _sample_vram_gb() -> float | None:
-    """Peak VRAM-used sample via nvidia-smi (read-only). Returns GB, or None if unavailable."""
-    exe = shutil.which("nvidia-smi")
-    if not exe:
-        return None
-    try:
-        q = subprocess.run(
-            [exe, "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
-        if q.returncode != 0:
-            _LOG.warning("nvidia-smi VRAM probe exited with rc=%s", q.returncode)
-            return None
-        if q.stdout.strip():
-            mib = float(q.stdout.strip().splitlines()[0].strip())
-            return round(mib / 1024, 1)
-    except Exception as ex:
-        _LOG.warning("nvidia-smi VRAM probe failed: %s", ex)
-        return None
-    return None
-
-
 def _is_symlink_or_junction(path: str) -> bool:
     stripped = path.rstrip("/\\") or path
     if os.path.islink(stripped):
@@ -421,7 +349,8 @@ def plan(recipe: Recipe, rig: Rig, model: str | None = None, port: int = 8080, f
     if not pf.ok:
         p.blockers = [f"preflight HALT: {c.name} ({c.detail})" for c in pf.halts]
         return p
-    if recipe.backend != "native-win-compile":
+    provider = providers.provider_for(recipe)
+    if provider is None or not provider.reconcile_implemented:
         p.blockers = [f"provider '{recipe.backend}' not implemented yet — native-win-compile is the first slice"]
         return p
     if recipe.kind != "launchable-server":
@@ -451,8 +380,7 @@ def plan(recipe: Recipe, rig: Rig, model: str | None = None, port: int = 8080, f
         )
     else:
         for ref, vpath, sha in _vendor_targets(recipe):
-            url_path = urllib.parse.urlparse(ref).path.lower()
-            direct = url_path.endswith((".zip", ".whl", ".tar.gz", ".7z"))
+            direct = provider.is_direct_artifact(ref)
             p.steps.append(
                 Step(
                     "materialize",
@@ -515,91 +443,6 @@ def plan(recipe: Recipe, rig: Rig, model: str | None = None, port: int = 8080, f
 
 
 # ---------------------------------------------------------------- live execute
-def _sha256_file(path: str) -> str:
-    """Full sha256 of a file, read in chunks (no whole-file slurp), handle context-managed."""
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def _download(ref: str, dest: str, sha: str | None) -> str:
-    """Atomically vendor `ref` to `dest`, content-addressed. Returns the full sha256.
-
-    Enforces an explicit https:// scheme allowlist, bounded request timeout, and maximum download
-    byte cap. Streams in chunks while computing SHA-256 in a single pass into dest+'.part',
-    verifies the full sha (when present), syncs, and only THEN atomically os.replace()s to `dest`.
-    """
-    parsed = urllib.parse.urlparse(ref)
-    if parsed.scheme.lower() not in _ALLOWED_DOWNLOAD_SCHEMES or not parsed.netloc:
-        raise RuntimeError(f"ANDON: refusing artifact download with disallowed URL (https:// required): {ref!r}")
-    expected_sha = _normalize_sha256(sha)
-    os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
-    part = dest + ".part"
-    if os.path.exists(dest):
-        # a verified cache hit — self-heal any stray .part an earlier crash left mid-fetch, so the
-        # cache dir doesn't accumulate orphaned partials. Best-effort; never mask the cache hit.
-        try:
-            if os.path.exists(part):
-                os.remove(part)
-        except OSError:
-            pass
-        h = _sha256_file(dest)
-        if expected_sha is not None and h != expected_sha:
-            raise RuntimeError(f"sha256 mismatch on cached artifact: got {h} expected {expected_sha}")
-        return h
-    try:
-        resp = urllib.request.urlopen(ref, timeout=_DOWNLOAD_TIMEOUT)
-        try:
-            headers = getattr(resp, "headers", None)
-            if headers is not None and hasattr(headers, "get"):
-                cl = headers.get("Content-Length")
-                if cl is not None:
-                    try:
-                        if int(cl) > _MAX_DOWNLOAD_BYTES:
-                            raise RuntimeError(
-                                f"ANDON: artifact Content-Length {cl} exceeds max size limit "
-                                f"({_MAX_DOWNLOAD_BYTES} bytes): {ref}"
-                            )
-                    except ValueError:
-                        pass
-            hasher = hashlib.sha256()
-            total = 0
-            with open(part, "wb") as f:
-                while True:
-                    chunk = resp.read(_DOWNLOAD_CHUNK_BYTES)
-                    if not chunk:
-                        break
-                    total += len(chunk)
-                    if total > _MAX_DOWNLOAD_BYTES:
-                        raise RuntimeError(
-                            f"ANDON: artifact download exceeded max size limit ({_MAX_DOWNLOAD_BYTES} bytes): {ref}"
-                        )
-                    hasher.update(chunk)
-                    f.write(chunk)
-                f.flush()
-                os.fsync(f.fileno())
-        finally:
-            close = getattr(resp, "close", None)
-            if close:
-                close()
-        h = hasher.hexdigest()
-        if expected_sha is not None and h != expected_sha:
-            raise RuntimeError(f"sha256 mismatch: got {h} expected {expected_sha}")
-        os.replace(part, dest)  # only a fully-fetched, sha-verified body becomes the cache entry
-        return h
-    except BaseException:
-        # truncated/aborted fetch or a failed verify: drop the partial so the next run is a clean
-        # cache MISS, never a hit on a half-written file. Best-effort — never mask the real error.
-        try:
-            if os.path.exists(part):
-                os.remove(part)
-        except OSError:
-            pass
-        raise
-
-
 def _alive(pid: int) -> bool | None:
     """Is pid running? Parse the PID *column* of tasklist's CSV output, not a raw substring of
     the whole row (PROVISION-A-006: a stray '80' in a memory column must not read as pid 80).
@@ -895,7 +738,6 @@ def run(
     # backend-specific materialize/launch/probe bodies behind the contract.
     if not model:
         raise SystemExit("--model <gguf> required for --execute")
-    from . import providers
 
     provider = providers.provider_for(recipe)
     if provider is None or not provider.reconcile_implemented:
@@ -905,7 +747,7 @@ def run(
     iid, inst = p.instance_id, p.inst_dir
     _ensure_instance_path(inst)
     compensators: list[CompensatorEntry] = []
-    artifacts: list[ArtifactRecord] = []
+    artifacts_log: list[ArtifactRecord] = []
     entry: dict[str, Any] = {
         "recipe": recipe.slug,
         "instance_id": iid,
@@ -914,22 +756,40 @@ def run(
         "started_at": time.time(),
         "compensators": compensators,
     }
-    _ledger_put(iid, entry)  # ledger BEFORE side effects
+    # Guard against clobbering an active or uncleaned rollback handle for the same deterministic
+    # instance ID (re-running --execute on an already-provisioned recipe must refuse BEFORE any
+    # ledger overwrite or compensator teardown can delete a live instance directory).
+    with _ledger_lock():
+        existing_ledger = _ledger_load()
+        existing = existing_ledger.get(iid)
+        if isinstance(existing, dict):
+            prev_state = str(existing.get("state") or "")
+            if prev_state in _ACTIVE_LEDGER_STATES or (prev_state != "rolled-back" and existing.get("compensators")):
+                raise RuntimeError(
+                    f"ANDON: instance {iid} is already in state '{prev_state or 'unknown'}' — "
+                    f"refusing to overwrite its rollback handle. Run `er teardown {iid}` first."
+                )
+        existing_ledger[iid] = entry
+        _ledger_save(existing_ledger)  # ledger BEFORE side effects
 
     def update(
         *, log: str | None = None, artifact: str | None = None, artifact_sha: str | None = None, **fields: Any
     ) -> None:
         """Ledger-update callback handed to the provider: echo + log each phase, fold artifact
-        refs/shas into the ledger, and persist. Keeps the provider free of ledger/log plumbing."""
+        refs/shas into the ledger, and persist only when ledger state actually changed."""
         if log is not None:
             print(f"  {log}")
             _run_log(inst, log)
+        mutated = False
         if artifact is not None:
-            artifacts.append({"ref": artifact, "sha256": artifact_sha})
-            entry["artifacts"] = artifacts
+            artifacts_log.append({"ref": artifact, "sha256": artifact_sha})
+            entry["artifacts"] = artifacts_log
+            mutated = True
         if fields:
             entry.update(fields)
-        _ledger_put(iid, entry)
+            mutated = True
+        if mutated:
+            _ledger_put(iid, entry)
 
     start_time_pool: concurrent.futures.ThreadPoolExecutor | None = None
     start_time_future: concurrent.futures.Future[str | None] | None = None
