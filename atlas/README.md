@@ -1,23 +1,23 @@
 # engine-room: how it works
 
-Mapped at 2026-12-30 from commit 6e5d9ab by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 6b2d227 by Atlas 1.28.0.
 
 ## What this is
 
-9 parts, in Python (14 files), JavaScript (9 files), CSS (3 files), HTML (2 files), TypeScript (2 files) and Astro (1 file). Work enters through 6 doors; CI and Release each reach 7 parts, and CI is followed because a pull request goes through it. It publishes @mcptoolshop/engine-room to npm. It deploys a site to GitHub Pages. People run engine-room and er.
+9 parts, in Python (15 files), JavaScript (9 files), Astro (3 files), CSS (3 files), TypeScript (3 files) and HTML (2 files). Work enters through 6 doors; the busiest is CI, which reaches 7 parts. It publishes @mcptoolshop/engine-room to npm. It deploys a site to GitHub Pages. People run engine-room and er.
 
-## What changed since 2026-12-29 (a339591)
+## What changed since 2026-12-30 (6e5d9ab)
 
-- CI's push trigger now also names `npm/**`, `site/**` and `verify.py` and no longer names `site/astro.config.mjs`, `site/package-lock.json` and `site/package.json`.
-- CI now also starts on a `workflow_call` event.
-- CI now also runs app/build.mjs, site/astro.config.mjs and site/src/.
-- And 3 more changes to doors.
-- 1 file added and 33 changed content, across 8 parts.
+- CI's push trigger now also names `main`.
+- Release now also runs tests/test_backend.py, tests/test_fuzz_corpus.py and tests/test_provision.py.
+- Release now also checks tests/__init__.py and tests/_fixtures.py.
+- And 1 more change to a door.
+- 4 files added and 23 changed content, across 7 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request; on a push touching 13 paths; on a `workflow_call` event; or by hand. Runs app/build.mjs, executor/cli.py, tests/test_a11y_static.mjs and 12 more; checks executor/, npm/bin/engine-room.mjs and fuzz/.
-2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs app/build.mjs, executor/cli.py, tests/test_a11y_static.mjs and 12 more; checks executor/, npm/bin/engine-room.mjs and fuzz/.
+1. **CI.** On a pull request; on a push to main touching 13 paths; on a `workflow_call` event; or by hand. Runs app/build.mjs, executor/cli.py, tests/test_a11y_static.mjs and 13 more; checks executor/, npm/bin/engine-room.mjs and fuzz/.
+2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs app/build.mjs, tests/test_a11y_static.mjs, tests/test_ui_fuzz.js and 3 more; checks executor/, npm/bin/engine-room.mjs, verify.py and 3 more.
 3. **Deploy site to GitHub Pages.** On a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`29 16 * * 1`), Monday at 16:29 UTC; or by hand. Runs no file this map can see.
 5. **engine-room** (a command people run). Runs npm/bin/engine-room.mjs.
@@ -34,7 +34,7 @@ Mapped at 2026-12-30 from commit 6e5d9ab by Atlas 1.28.0.
 
 ## The other doors
 
-**Release** runs app/build.mjs, executor/cli.py, tests/test_a11y_static.mjs and 12 more, checks executor/, npm/bin/engine-room.mjs and fuzz/, writes to app/dist/control-panel.html and to npm/npm/dist, which is not tracked, and publishes @mcptoolshop/engine-room to npm, creates a GitHub release, and uploads dist/* and files named at run time to the release, on a tag push.
+**Release** runs app/build.mjs, tests/test_a11y_static.mjs, tests/test_ui_fuzz.js and 3 more, checks executor/, npm/bin/engine-room.mjs, verify.py and 3 more, writes to app/dist/control-panel.html and to npm/npm/dist, which is not tracked, and publishes @mcptoolshop/engine-room to npm, creates a GitHub release, and uploads dist/* and files named at run time to the release, on a tag push.
 
 **Deploy site to GitHub Pages** runs site/astro.config.mjs and site/src/, and deploys the site.
 
@@ -48,10 +48,10 @@ Mapped at 2026-12-30 from commit 6e5d9ab by Atlas 1.28.0.
 
 - **executor** is imported by 2 parts (fuzz, the repository root), and by 1 more only from tests, is run as a child process by 1 part (the repository root), and sits on the path of 3 doors.
 - **npm** is imported by no other part and sits on the path of 3 doors.
-- **the site** is imported by no other part and sits on the path of 3 doors.
 - **fuzz** is imported only from tests, by 1 part (tests), and sits on the path of 2 doors.
 - **app** is imported by no other part and sits on the path of 2 doors.
 - **the repository root** is imported by no other part and sits on the path of 2 doors.
+- **the site** is imported by no other part and sits on the path of 2 doors.
 - **tests** is imported by no other part and sits on the path of 2 doors.
 
 ## What tends to change together
@@ -93,7 +93,7 @@ Read those in order to follow one pull request end to end.
 - 1 import could not be resolved: `verify.py` imports a path built at run time.
 - 2 writes use paths built at run time and are not named here.
 - 1 write goes to places this repository does not track, so it is not listed as generated.
-- 24 writes and 5 reads go to a path their caller passes, not to this repository.
+- 23 writes and 5 reads go to a path their caller passes, not to this repository.
 - 1 command is built at run time and not followed.
 - Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions.
 

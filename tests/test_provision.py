@@ -2313,5 +2313,259 @@ class TestDownloadHardeningArchivesAndProbe(_RunHarness):
             self.assertNotIn("Traceback", err.getvalue())
 
 
+# ---------------------------------------------------------------- Wave G6: provisioner reliability & decoupling
+class TestWaveG6ProvisionerReliability(_RunHarness):
+    """Covers [8d547b69], [515d0440], [05410986], and [969969f8]."""
+
+    def test_log_only_updates_skip_redundant_ledger_fsyncs(self):
+        from_dir = os.path.join(self.td, "engine-fsync")
+        os.makedirs(from_dir, exist_ok=True)
+        self._patch_no_vram()
+        self._patch_port_free(free=True)
+        self._patch_server_present(from_dir)
+        self._patch_popen(poll_returns=None)
+        self._patch_urlopen(health_ok=True, completion={"tokens_predicted": 256})
+        self.addCleanup(setattr, provision, "_process_start_time", provision._process_start_time)
+        provision._process_start_time = lambda pid: "2026-12-29T23:00:00.000000Z"
+
+        save_calls = []
+        orig_save = provision._ledger_save
+        self.addCleanup(setattr, provision, "_ledger_save", orig_save)
+
+        def spy_save(d):
+            save_calls.append(json.loads(json.dumps(d)))
+            return orig_save(d)
+
+        provision._ledger_save = spy_save
+        with contextlib.redirect_stdout(io.StringIO()):
+            provision.run(
+                self.rec("llama-main"), fake_rig(), execute=True, model="Qwen3-4B", port=8080, from_dir=from_dir
+            )
+
+        # Only genuine state transitions persist: starting, prepare(rmtree), activate(stop), started_at, ready.
+        # Log-only update(log=...) calls from materialize, launch, vram-warn, and measure must NOT flush the ledger.
+        self.assertLessEqual(
+            len(save_calls),
+            5,
+            f"expected <=5 ledger flushes (no log-only rewrites), got {len(save_calls)}",
+        )
+        # No two consecutive flushes should write identical ledger payloads.
+        for prev, cur in zip(save_calls, save_calls[1:]):
+            self.assertNotEqual(prev, cur, "redundant identical ledger rewrite detected")
+
+    def test_reprovisioning_active_or_stop_failed_instance_refuses_without_clobber(self):
+        rec = self.rec("llama-main")
+        rig = fake_rig()
+        p = provision.plan(rec, rig, model="Qwen3-4B", port=8080)
+        iid, inst = p.instance_id, p.inst_dir
+        os.makedirs(inst, exist_ok=True)
+        live_marker = os.path.join(inst, "live.txt")
+        with open(live_marker, "w", encoding="utf-8") as f:
+            f.write("running server files")
+
+        for state in ("ready", "starting", "stop-failed"):
+            with self.subTest(state=state):
+                original_entry = {
+                    "recipe": rec.slug,
+                    "instance_id": iid,
+                    "inst_dir": inst,
+                    "state": state,
+                    "pid": 9191,
+                    "port": 8080,
+                    "compensators": [
+                        {"kind": "rmtree", "path": inst},
+                        {"kind": "stop", "pid": 9191, "port": 8080, "engine_dir": inst},
+                    ],
+                }
+                provision._ledger_put(iid, original_entry)
+                self._patch_port_free(free=False)
+                with self.assertRaises(RuntimeError) as cm:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        provision.run(rec, rig, execute=True, model="Qwen3-4B", port=8080, from_dir=self.td)
+                self.assertIn("refusing to overwrite", str(cm.exception).lower())
+                self.assertTrue(os.path.exists(live_marker), "live instance dir must remain untouched")
+                after = provision._ledger_load()[iid]
+                self.assertEqual(after["state"], state)
+                self.assertEqual(after["pid"], 9191, "original rollback PID must survive refusal")
+
+        # Once rolled-back, re-provisioning the same deterministic instance ID succeeds cleanly.
+        provision._ledger_put(iid, {"recipe": rec.slug, "instance_id": iid, "inst_dir": inst, "state": "rolled-back"})
+        from_dir = os.path.join(self.td, "engine-reprov")
+        os.makedirs(from_dir, exist_ok=True)
+        self._patch_no_vram()
+        self._patch_port_free(free=True)
+        self._patch_server_present(from_dir)
+        self._patch_popen(poll_returns=None)
+        self._patch_urlopen(health_ok=True, completion={"tokens_predicted": 256})
+        with contextlib.redirect_stdout(io.StringIO()):
+            provision.run(rec, rig, execute=True, model="Qwen3-4B", port=8080, from_dir=from_dir)
+        self.assertEqual(provision._ledger_load()[iid]["state"], "ready")
+
+    def test_concurrent_downloads_use_unique_part_files_without_race(self):
+        import concurrent.futures
+        import urllib.request
+
+        payload = b"concurrent-artifact-body-" * 2048
+        expected = hashlib.sha256(payload).hexdigest()
+        cache_dir = os.path.join(provision.ER_ROOT, "cache")
+        dest = os.path.join(cache_dir, "shared.zip")
+
+        orig_urlopen = urllib.request.urlopen
+        self.addCleanup(setattr, urllib.request, "urlopen", orig_urlopen)
+
+        class _SlowResp:
+            def __init__(self):
+                self._chunks = [payload[: len(payload) // 2], payload[len(payload) // 2 :]]
+                self._i = 0
+                self.headers = {"Content-Length": str(len(payload))}
+
+            def read(self, n=-1):
+                if self._i >= len(self._chunks):
+                    return b""
+                chunk = self._chunks[self._i]
+                self._i += 1
+                return chunk
+
+            def close(self):
+                pass
+
+        urllib.request.urlopen = lambda url, timeout=None: _SlowResp()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            hashes = list(
+                pool.map(lambda _: provision._download("https://example.invalid/shared.zip", dest, expected), range(6))
+            )
+        self.assertEqual(hashes, [expected] * 6)
+        self.assertTrue(os.path.exists(dest))
+        leftover_parts = [n for n in os.listdir(cache_dir) if n.endswith(".part")]
+        self.assertEqual(leftover_parts, [], f"stray .part files left after concurrent downloads: {leftover_parts}")
+
+    def test_https_only_redirect_handler_blocks_downgrade_and_allows_https(self):
+        import urllib.request
+
+        handler = provision._HttpsOnlyRedirectHandler()
+        req = urllib.request.Request("https://example.invalid/release/asset.zip")
+        for bad_target in (
+            "http://example.invalid/release/asset.zip",
+            "file:///etc/passwd",
+            "ftp://example.invalid/asset.zip",
+        ):
+            with self.assertRaises(RuntimeError) as cm:
+                handler.redirect_request(req, None, 302, "Found", {}, bad_target)
+            self.assertIn("https://", str(cm.exception))
+
+        allowed = handler.redirect_request(req, None, 302, "Found", {}, "https://cdn.example.invalid/asset.zip")
+        self.assertIsNotNone(allowed)
+        self.assertEqual(allowed.full_url, "https://cdn.example.invalid/asset.zip")
+
+        # Mocked response whose final URL downgraded to http:// is also rejected cleanly.
+        dest = os.path.join(provision.ER_ROOT, "cache", "downgrade.zip")
+        orig_urlopen = urllib.request.urlopen
+        self.addCleanup(setattr, urllib.request, "urlopen", orig_urlopen)
+
+        class _DowngradedResp:
+            headers = {}
+
+            def geturl(self):
+                return "http://insecure.example.invalid/downgrade.zip"
+
+            def read(self, n=-1):
+                return b"bad"
+
+            def close(self):
+                pass
+
+        urllib.request.urlopen = lambda url, timeout=None: _DowngradedResp()
+        with self.assertRaises(RuntimeError) as cm2:
+            provision._download("https://example.invalid/downgrade.zip", dest, None)
+        self.assertIn("https://", str(cm2.exception))
+        self.assertFalse(os.path.exists(dest))
+
+    def test_file_lock_honors_timeout_on_posix_and_windows_branches(self):
+        import errno
+        import sys
+        import types
+
+        self.addCleanup(setattr, provision, "_LOCK_TIMEOUT", provision._LOCK_TIMEOUT)
+        self.addCleanup(setattr, sys, "platform", sys.platform)
+        provision._LOCK_TIMEOUT = 0.03
+
+        lock_file = os.path.join(self.td, "t.lock")
+        # 1) POSIX branch: fcntl.flock raises EAGAIN until deadline -> RuntimeError
+        fake_fcntl = types.SimpleNamespace(LOCK_EX=2, LOCK_NB=4, LOCK_UN=8)
+
+        def busy_flock(fd, flags):
+            raise OSError(errno.EAGAIN, "Resource temporarily unavailable")
+
+        fake_fcntl.flock = busy_flock
+        orig_fcntl = sys.modules.get("fcntl")
+        sys.modules["fcntl"] = fake_fcntl
+        self.addCleanup(
+            lambda: (
+                sys.modules.__setitem__("fcntl", orig_fcntl)
+                if orig_fcntl is not None
+                else sys.modules.pop("fcntl", None)
+            )
+        )
+        sys.platform = "linux"
+        with open(lock_file, "a+b") as f:
+            with self.assertRaises(RuntimeError) as cm:
+                provision._acquire_file_lock(f)
+        self.assertIn("timed out acquiring ledger lock", str(cm.exception))
+
+        # 2) Windows branch: msvcrt.locking raises OSError until deadline -> RuntimeError
+        fake_msvcrt = types.SimpleNamespace(LK_NBLCK=2, LK_UNLCK=0)
+
+        def busy_locking(fd, mode, nbytes):
+            raise OSError(errno.EACCES, "Permission denied")
+
+        fake_msvcrt.locking = busy_locking
+        orig_msvcrt = sys.modules.get("msvcrt")
+        sys.modules["msvcrt"] = fake_msvcrt
+        self.addCleanup(
+            lambda: (
+                sys.modules.__setitem__("msvcrt", orig_msvcrt)
+                if orig_msvcrt is not None
+                else sys.modules.pop("msvcrt", None)
+            )
+        )
+        sys.platform = "win32"
+        with open(lock_file, "a+b") as f:
+            with self.assertRaises(RuntimeError) as cm2:
+                provision._acquire_file_lock(f)
+        self.assertIn("timed out acquiring ledger lock", str(cm2.exception))
+
+    def test_providers_has_no_circular_provision_import_and_plan_delegates_to_provider(self):
+        import inspect
+
+        src = inspect.getsource(providers)
+        self.assertNotIn("from . import provision", src, "providers.py must not lazily import provision.py")
+
+        # Registering a custom reconcile-capable provider unlocks plan() without editing provision.py.
+        class _CustomProvider(providers.Provider):
+            backend = "custom-test-backend"
+            match_implemented = True
+            reconcile_implemented = True
+
+            def is_direct_artifact(self, ref: str) -> bool:
+                return ref.endswith(".custombin")
+
+        providers.REGISTRY["custom-test-backend"] = _CustomProvider()
+        self.addCleanup(providers.REGISTRY.pop, "custom-test-backend", None)
+        rec = self.rec("llama-main")
+        rec.backend = "custom-test-backend"
+        rec.artifacts = [
+            R.Artifact(
+                kind="release-asset",
+                ref="https://example.invalid/engine.custombin",
+                sha256="a" * 64,
+                store_expect="index",
+                resolvable_ok=1,
+            )
+        ]
+        p = provision.plan(rec, fake_rig(), model="Qwen3-4B")
+        self.assertEqual(p.blockers, [], f"reconcile_implemented provider should plan without blockers: {p.blockers}")
+        self.assertTrue(any("extract into instance dir" in s.desc for s in p.steps))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -69,6 +69,9 @@ test("app/index.html landmarks, heading outline, CSP, catalog-state, and ARIA li
   const execLine = html.split(/\r?\n/).find((l) => l.includes('id="exec"')) || "";
   assert.ok(!execLine.includes("aria-label="));
   assert.ok(execLine.includes('aria-pressed="true"'));
+  const themeLine = html.split(/\r?\n/).find((l) => l.includes('id="theme-toggle"')) || "";
+  assert.ok(themeLine.includes('aria-pressed="false"'), "theme toggle must declare aria-pressed");
+  assert.ok(themeLine.includes('aria-label="Switch to light theme"'), "theme toggle must declare dynamic initial label");
 });
 
 test("app/engine.js decorates all 11 inline SVGs, uses workflow/tick patchers, and removes dead code", () => {
@@ -110,6 +113,12 @@ test("app/ui.js enforces headings, native dialog, sibling lock button, catalog-s
   assert.ok(js.includes('<button type="button" class="lock has-tip"'));
   assert.ok(js.includes("openModal("));
   assert.ok(js.includes("patchWorkflow("));
+  assert.ok(js.includes("syncConfigFieldAria("));
+  assert.ok(js.includes('aria-invalid="true"'));
+  assert.ok(js.includes('role="alert"'));
+  assert.ok(js.includes('<th scope="col">Upstream</th>'));
+  assert.ok(js.includes('tabindex="0" role="region"'));
+  assert.ok(js.includes("Switch to dark theme") && js.includes("Switch to light theme"));
   assert.ok(!js.includes("toastSeq"), "dead toastSeq counter must be removed");
 });
 
@@ -169,14 +178,18 @@ test("app/styles.css meets WCAG 2.2 AA contrast, target sizes, 320px reflow, foc
   assert.ok(css.includes("pointer-events: auto"));
   assert.ok(css.includes('data-tip-dismissed="true"'));
 
-  // 320px reflow
+  // 320px reflow + modal reflow + detail tooltip containment
   const topbarBlock = extractBlock(css, ".topbar {");
   assert.ok(topbarBlock.includes("flex-wrap: wrap"));
+  const modalActionsBlock = extractBlock(css, ".modal-actions {");
+  assert.ok(modalActionsBlock.includes("flex-wrap: wrap"), "modal actions must wrap at 320px");
+  assert.ok(css.includes(".dh-badges .badge .tip"), "detail tooltips must left-align to prevent clipping");
   const mobileBlock = extractBlock(css, "@media (max-width: 760px)");
   assert.ok(mobileBlock.includes("border-left: none"));
   assert.ok(mobileBlock.includes("grid-template-columns: 1fr"));
   assert.ok(mobileBlock.includes("overflow: visible"));
   assert.ok(mobileBlock.includes(".detail-back"));
+  assert.ok(mobileBlock.includes(".modal-inner { padding: 16px; }"));
 
   // Reduced motion
   const rmBlock = extractBlock(css, "@media (prefers-reduced-motion: reduce)");
@@ -214,6 +227,15 @@ test("site/ Starlight tokens, logo alt, theme version, and mobile menu dismissal
 
   const astroConfig = read("site", "astro.config.mjs");
   assert.ok(astroConfig.includes("alt: ''"), "Starlight logo alt should be empty (decorative next to title)");
+  assert.ok(astroConfig.includes("Search: './src/components/Search.astro'"), "Starlight must wire Search override");
+  assert.ok(
+    astroConfig.includes("MarkdownContent: './src/components/MarkdownContent.astro'"),
+    "Starlight must wire MarkdownContent override",
+  );
+  const searchOverride = read("site", "src", "components", "Search.astro");
+  assert.ok(searchOverride.includes("site-search button[data-open-modal]"));
+  const mdOverride = read("site", "src", "components", "MarkdownContent.astro");
+  assert.ok(mdOverride.includes("wrapAccessibleTablesHtml"));
 
   const sitePkg = JSON.parse(read("site", "package.json"));
   const themeVer = sitePkg.dependencies["@mcptoolshop/site-theme"];
@@ -277,6 +299,8 @@ test(".github dependabot and workflow hardening", () => {
   assert.ok(ci.includes("git diff --exit-code app/dist/control-panel.html"));
   assert.ok(ci.includes("ruff format --check"));
   assert.ok(ci.includes("mypy executor verify.py"));
+  assert.ok(ci.includes("(ci|pages)\\.yml"), "ci.yml site change filter must include pages.yml");
+  assert.ok(ci.includes("runs-on: windows-latest"), "ci.yml must test Windows locking/paths on windows-latest");
   for (const m of ci.matchAll(/uses:\s*([^\s#]+)/g)) {
     assert.match(m[1], /@[0-9a-f]{40}$/, `unpinned action in ci.yml: ${m[1]}`);
   }
@@ -286,6 +310,7 @@ test(".github dependabot and workflow hardening", () => {
   assert.ok(pages.includes("cancel-in-progress: false"));
   assert.ok(pages.includes("timeout-minutes:"));
   assert.ok(pages.includes("cache: 'npm'"));
+  assert.ok(pages.includes("npm audit --audit-level=low"), "pages.yml must audit site dependencies before deploy");
   assert.ok(pages.includes("npm run check"));
 
   const release = read(".github", "workflows", "release.yml");

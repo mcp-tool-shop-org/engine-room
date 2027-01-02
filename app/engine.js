@@ -565,7 +565,7 @@ function validateDraft(recipe) {
     const conflictTarget = m && m[1];
     const targetBackend = recipeById(d.target) && recipeById(d.target).backend;
     if (conflictTarget && targetBackend === conflictTarget)
-      return { ok: false, why: `Conflicts: ${d.target}'s ${conflictTarget} backend hard-crashes with this overlay.` };
+      return { ok: false, field: 'target', why: `Conflicts: ${d.target}'s ${conflictTarget} backend hard-crashes with this overlay.` };
   }
   return { ok: true };
 }

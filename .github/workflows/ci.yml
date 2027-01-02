@@ -66,7 +66,7 @@ jobs:
           else
             CHANGED=$(git diff-tree --no-commit-id --name-only -r HEAD)
           fi
-          if printf '%s\n' "${CHANGED}" | grep -Eq '^(site/|\.github/workflows/ci\.yml$)'; then
+          if printf '%s\n' "${CHANGED}" | grep -Eq '^(site/|\.github/workflows/(ci|pages)\.yml$)'; then
             echo "site=true" >> "${GITHUB_OUTPUT}"
           else
             echo "site=false" >> "${GITHUB_OUTPUT}"
@@ -157,10 +157,11 @@ jobs:
       - name: Run pytest with warnings as errors
         run: uv run --no-sync pytest -W error
 
-      - name: Run the stdlib test suite and verify.py
-        run: |
-          python -m unittest discover -s tests -v
-          python verify.py
+      - name: Run the stdlib test suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Run verify.py
+        run: python verify.py
 
       - name: Dependency scan — assert the stdlib-only invariant (zero third-party deps)
         run: |
@@ -181,6 +182,39 @@ jobs:
 
       - name: Show built artifacts
         run: ls -l dist/
+
+  test-windows:
+    name: Test (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install locked dev toolchain
+        run: uv sync --locked --python "3.12"
+
+      - name: Run pytest with warnings as errors
+        run: uv run --no-sync pytest -W error
+
+      - name: Run the stdlib test suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Run verify.py
+        run: python verify.py
 
   site-check:
     name: Docs site audit, check, and build

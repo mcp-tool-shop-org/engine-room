@@ -537,3 +537,102 @@ test("a11y: meters, progressbar, detail heading/back button, offline ANDON butto
   assert.equal(local.patchStepProgress(server, { state: "producing", steps: [] }), true);
   assert.equal(local.patchTelemetry(server, { state: "measuring", telemetry: null }), true);
 });
+
+test("a11y: theme toggle state, fleet table scroll/scopes, config error alerts, and focus restoration", () => {
+  const local = loadControlPanel();
+  const appEl = local._makeEl("div");
+  const execLabel = local._makeEl("span");
+  const execEl = local._makeEl("button");
+  execEl.querySelector = (s) => (s === ".exec-label" ? execLabel : null);
+  const themeBtn = local._makeEl("button");
+  themeBtn.id = "theme-toggle";
+  const themeIco = local._makeEl("span");
+  const roEl = local._makeEl("div");
+  const srEl = local._makeEl("div");
+  const mainEl = local._makeEl("main");
+  const catEl = local._makeEl("div");
+  const catStateEl = local._makeEl("div");
+  const detailEl = local._makeEl("section");
+  const searchEl = local._makeEl("input");
+  searchEl.id = "search";
+  const backBtn = local._makeEl("button");
+  const actionBtn = local._makeEl("button");
+  const cardBtn = local._makeEl("button");
+
+  local._elements.set("#app", appEl);
+  local._elements.set("#exec", execEl);
+  local._elements.set("#theme-toggle", themeBtn);
+  local._elements.set("#theme-ico", themeIco);
+  local._elements.set("#readonly-banner", roEl);
+  local._elements.set("#sr-status", srEl);
+  local._elements.set("#main", mainEl);
+  local._elements.set("#catalog", catEl);
+  local._elements.set("#catalog-state", catStateEl);
+  local._elements.set("#detail", detailEl);
+  local._elements.set("#search", searchEl);
+  local._elements.set("#detail .detail-back", backBtn);
+  local._elements.set("#detail .action-row button:not(:disabled)", actionBtn);
+
+  // 1) Theme toggle updates aria-pressed and dynamic aria-label
+  local.STATE.theme = "dark";
+  local.renderChrome();
+  assert.equal(themeBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(themeBtn.getAttribute("aria-label"), "Switch to light theme");
+  local.STATE.theme = "light";
+  local.renderChrome();
+  assert.equal(themeBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(themeBtn.getAttribute("aria-label"), "Switch to dark theme");
+
+  // 2) Router fleet table has keyboard-focusable scroll region and scope="col" headers
+  const router = local.RECIPES.find((r) => r.kind === "router-fleet");
+  const fleetHtml = local.instrument(router, {
+    state: "ready",
+    steps: [],
+    telemetry: { upstreams: [{ name: "Llama", order: 1, required: true, health: "green" }] },
+  });
+  assert.ok(fleetHtml.includes('tabindex="0" role="region"'));
+  assert.equal((fleetHtml.match(/<th scope="col">/g) || []).length, 4);
+
+  // 3) Invalid config state emits role="alert" + aria-invalid/aria-describedby field link
+  const modifier = local.RECIPES.find((r) => r.kind === "modifier" && r.conflictsWhen);
+  assert.ok(modifier, "expected modifier recipe with conflictsWhen");
+  const conflictMatch = modifier.conflictsWhen.match(/==\s*([a-z0-9_]+)/i);
+  const badTarget = local.RECIPES.find((r) => r.backend === conflictMatch[1]) || {
+    ...local.RECIPES[0],
+    id: "synthetic-conflict-target",
+    backend: conflictMatch[1],
+  };
+  if (!local.RECIPES.includes(badTarget)) local.RECIPES.push(badTarget);
+  local.draftFor(modifier).target = badTarget.id;
+  const val = local.validateDraft(modifier);
+  assert.equal(val.ok, false);
+  assert.equal(val.field, "target");
+  const formHtml = local.configForm(modifier);
+  const rowHtml = local.actionRow(modifier, null);
+  assert.ok(rowHtml.includes(`id="action-err-${modifier.id}"`));
+  assert.ok(rowHtml.includes('role="alert"'));
+  assert.ok(formHtml.includes('aria-invalid="true"'));
+  assert.ok(formHtml.includes(`aria-describedby="action-err-${modifier.id}"`));
+
+  // 4) Focus restoration on selectRecipe (desktop + narrow), clear-filters, and Andon deselect
+  const firstRecipe = local.RECIPES[0];
+  local._elements.set(`.card[data-id="${firstRecipe.id}"]`, cardBtn);
+  local.selectRecipe(firstRecipe.id);
+  assert.equal(local.document.activeElement, cardBtn);
+
+  local.window = { matchMedia: () => ({ matches: true }) };
+  local.selectRecipe(firstRecipe.id);
+  assert.equal(local.document.activeElement, backBtn);
+  local.window = undefined;
+
+  const clickFn = local._listeners.get("click")[0];
+  const clearBtn = { dataset: { act: "clear-filters" }, closest: () => clearBtn };
+  clickFn({ target: clearBtn });
+  assert.equal(local.document.activeElement, searchEl);
+
+  local.STATE.selectedId = firstRecipe.id;
+  local.STATE.instances[firstRecipe.id] = { state: "halted", ledger: [], steps: [], andon: { expected: "a", because: "b", recovery: { label: "r", event: "reResolve" } } };
+  const dismissBtn = { dataset: { act: "deselect" }, closest: () => dismissBtn };
+  clickFn({ target: dismissBtn });
+  assert.equal(local.document.activeElement, actionBtn);
+});

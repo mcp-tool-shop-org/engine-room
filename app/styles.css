@@ -162,6 +162,13 @@ button { font-family: inherit; cursor: pointer; }
   .catalog { padding: 10px; overflow: visible; }
   .detail-scroll { padding: 14px 12px 32px; overflow: visible; }
   .form-grid, .gauges { grid-template-columns: 1fr; }
+  .field .lock .tip { left: 0; transform: translateY(4px); max-width: min(240px, calc(100vw - 48px)); }
+  .field .lock:not([data-tip-dismissed="true"]):hover .tip,
+  .field .lock:not([data-tip-dismissed="true"]):focus-within .tip,
+  .field .lock .tip:hover { transform: translateY(0); }
+  .modal { width: calc(100vw - 16px); max-width: calc(100vw - 16px); }
+  .modal-inner { padding: 16px; }
+  .modal-actions .btn { flex: 1 1 auto; justify-content: center; }
 }
 
 .catalog-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-right: 1px solid var(--hair); }
@@ -243,10 +250,13 @@ button { font-family: inherit; cursor: pointer; }
 /* tooltip */
 .badge .tip, .has-tip .tip {
   position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%) translateY(4px);
-  width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px;
+  width: max-content; max-width: min(260px, calc(100vw - 48px)); padding: 8px 10px; border-radius: 8px;
   background: var(--panel-solid); border: 1px solid var(--hair-strong); box-shadow: var(--shadow);
   color: var(--ink); font-size: 11.5px; line-height: 1.4; text-align: left;
   opacity: 0; pointer-events: none; transition: opacity .14s, transform .14s; z-index: 60;
+}
+.dh-badges .badge .tip {
+  left: 0; transform: translateY(4px);
 }
 .badge .tip::after, .has-tip .tip::after {
   content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px;
@@ -257,6 +267,11 @@ button { font-family: inherit; cursor: pointer; }
 .has-tip:not([data-tip-dismissed="true"]):focus-within .tip,
 .tip:hover {
   opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto;
+}
+.dh-badges .badge:not([data-tip-dismissed="true"]):hover .tip,
+.dh-badges .badge:not([data-tip-dismissed="true"]):focus-visible .tip,
+.dh-badges .badge .tip:hover {
+  transform: translateY(0);
 }
 .badge[data-tip-dismissed="true"] .tip,
 .has-tip[data-tip-dismissed="true"] .tip {
@@ -502,9 +517,10 @@ button { font-family: inherit; cursor: pointer; }
   display: grid; place-items: center; z-index: 100; animation: fade .15s ease; }
 @keyframes fade { from { opacity: 0; } }
 .modal {
-  width: min(520px, calc(100vw - 40px)); border-radius: 16px; background: var(--panel-solid);
+  width: min(520px, calc(100vw - 24px)); max-width: calc(100vw - 24px); max-height: calc(100vh - 24px);
+  overflow-y: auto; border-radius: 16px; background: var(--panel-solid);
   color: var(--ink); border: 1px solid var(--hair-strong); box-shadow: var(--shadow);
-  padding: 0; margin: auto; overflow: visible; animation: modalIn .2s ease;
+  padding: 0; margin: auto; animation: modalIn .2s ease;
 }
 dialog.modal:not([open]) { display: none; }
 dialog.modal::backdrop {
@@ -523,7 +539,7 @@ dialog.modal::backdrop {
 }
 .blast .blast-k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--warn); font-weight: 700; display: block; margin-bottom: 6px; }
 .modal .comp-row { margin: 14px 0; }
-.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
 
 /* ---------- Toast ---------- */
 .toasts { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 120;
