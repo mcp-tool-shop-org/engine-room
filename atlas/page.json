@@ -75,55 +75,32 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 4,
+      "added": 0,
       "assigned": 0,
-      "changed": 23,
+      "changed": 4,
       "moved": 0,
-      "parts": 7,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI's push trigger now also names `main`.",
+        "kind": "landing",
+        "sentence": "package-lock.json is now read by tests/test_a11y_static.mjs.",
         "subjects": [
-          ".github/workflows/ci.yml"
+          "package-lock.json",
+          "tests/test_a11y_static.mjs"
         ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Release now also runs tests/test_backend.py, tests/test_fuzz_corpus.py and tests/test_provision.py.",
-        "subjects": [
-          ".github/workflows/release.yml",
-          "tests/test_backend.py",
-          "tests/test_fuzz_corpus.py",
-          "tests/test_provision.py"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Release now also checks tests/__init__.py and tests/_fixtures.py.",
-        "subjects": [
-          ".github/workflows/release.yml",
-          "tests/__init__.py",
-          "tests/_fixtures.py"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "And 1 more change to a door.",
-        "subjects": []
       },
       {
         "kind": "counts",
-        "sentence": "4 files added and 23 changed content, across 7 parts.",
+        "sentence": "4 files changed content, across 2 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "6e5d9abe7f0e38b4bc86e8ba41a6a99481abd721",
-      "generatedAt": "2026-12-30T00:36:35.130Z"
+      "commit": "6b2d227a62dc509806851eabe5842b053416ca96",
+      "generatedAt": "2027-01-02T04:07:22.040Z"
     },
     "unchanged": false
   },
@@ -132,7 +109,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "6b2d227a62dc509806851eabe5842b053416ca96",
+  "commit": "75c4904cff46c538da0865fa87c727c7281a26dc",
   "defaultBranch": "main",
   "derived": "9 parts, in Python (15 files), JavaScript (9 files), Astro (3 files), CSS (3 files), TypeScript (3 files) and HTML (2 files). Work enters through 6 doors; the busiest is CI, which reaches 7 parts. It publishes @mcptoolshop/engine-room to npm. It deploys a site to GitHub Pages. People run engine-room and er.",
   "doors": [
@@ -426,7 +403,7 @@
       ]
     }
   ],
-  "generatedAt": "2027-01-02T04:07:22.040Z",
+  "generatedAt": "2027-01-02T10:10:13.721Z",
   "limits": [
     "1 import could not be resolved: `verify.py` imports a path built at run time.",
     "2 writes use paths built at run time and are not named here.",
