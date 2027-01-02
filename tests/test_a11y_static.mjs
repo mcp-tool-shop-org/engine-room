@@ -224,6 +224,15 @@ test("site/ Starlight tokens, logo alt, theme version, and mobile menu dismissal
   assert.ok(contrastRatio(darkVars["--sl-color-accent-high"], darkVars["--sl-color-accent-low"]) >= 4.5);
   assert.ok(contrastRatio(lightVars["--sl-color-accent-high"], lightVars["--sl-color-accent-low"]) >= 4.5);
   assert.ok(contrastRatio(lightVars["--sl-color-accent"], "#ffffff") >= 4.5);
+  assert.ok(darkVars["--ec-focusBrd"], "starlight-custom.css must define dark --ec-focusBrd");
+  assert.ok(lightVars["--ec-focusBrd"], "starlight-custom.css must define light --ec-focusBrd");
+  assert.ok(contrastRatio(darkVars["--ec-focusBrd"], "#011627") >= 3.0);
+  assert.ok(contrastRatio(darkVars["--ec-focusBrd"], "#09090b") >= 3.0);
+  assert.ok(contrastRatio(lightVars["--ec-focusBrd"], "#fbfbfb") >= 3.0);
+  assert.ok(contrastRatio(lightVars["--ec-focusBrd"], "#ffffff") >= 3.0);
+  assert.ok(starlightCss.includes("html:root:not([data-theme='light']) .expressive-code:not([data-theme='light'])"));
+  assert.ok(starlightCss.includes("html:root[data-theme='light'] .expressive-code:not([data-theme='dark'])"));
+  assert.ok(starlightCss.includes(".expressive-code pre:focus-visible"));
 
   const astroConfig = read("site", "astro.config.mjs");
   assert.ok(astroConfig.includes("alt: ''"), "Starlight logo alt should be empty (decorative next to title)");
@@ -240,6 +249,19 @@ test("site/ Starlight tokens, logo alt, theme version, and mobile menu dismissal
   const sitePkg = JSON.parse(read("site", "package.json"));
   const themeVer = sitePkg.dependencies["@mcptoolshop/site-theme"];
   assert.match(themeVer, /^\^2\.(4\.[1-9]|[5-9]\d*\.\d+)$/, `expected site-theme >=2.4.1, got ${themeVer}`);
+  assert.equal(
+    sitePkg.overrides?.["@astrojs/astro2tsx"],
+    "0.1.5",
+    "site/package.json must pin @astrojs/astro2tsx to 0.1.5 so astro check does not crash on 0.1.6",
+  );
+  const siteLock = JSON.parse(read("site", "package-lock.json"));
+  const astro2tsxEntries = Object.entries(siteLock.packages || {}).filter(([k]) =>
+    k.endsWith("node_modules/@astrojs/astro2tsx"),
+  );
+  assert.ok(astro2tsxEntries.length > 0, "site/package-lock.json must contain @astrojs/astro2tsx");
+  for (const [k, pkg] of astro2tsxEntries) {
+    assert.equal(pkg?.version, "0.1.5", `site/package-lock.json must lock ${k} at 0.1.5`);
+  }
 
   const indexAstro = read("site", "src", "pages", "index.astro");
   assert.ok(indexAstro.includes("header details[open]"));

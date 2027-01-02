@@ -1,18 +1,15 @@
 # engine-room: how it works
 
-Mapped at 2027-01-02 from commit 6b2d227 by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 75c4904 by Atlas 1.28.0.
 
 ## What this is
 
 9 parts, in Python (15 files), JavaScript (9 files), Astro (3 files), CSS (3 files), TypeScript (3 files) and HTML (2 files). Work enters through 6 doors; the busiest is CI, which reaches 7 parts. It publishes @mcptoolshop/engine-room to npm. It deploys a site to GitHub Pages. People run engine-room and er.
 
-## What changed since 2026-12-30 (6e5d9ab)
+## What changed since 2027-01-02 (6b2d227)
 
-- CI's push trigger now also names `main`.
-- Release now also runs tests/test_backend.py, tests/test_fuzz_corpus.py and tests/test_provision.py.
-- Release now also checks tests/__init__.py and tests/_fixtures.py.
-- And 1 more change to a door.
-- 4 files added and 23 changed content, across 7 parts.
+- package-lock.json is now read by tests/test_a11y_static.mjs.
+- 4 files changed content, across 2 parts.
 
 ## What comes in
 

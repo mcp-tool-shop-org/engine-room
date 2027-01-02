@@ -1461,11 +1461,11 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "db15bbb43f45f492bbb5ac576e4d44c36d5b955b39816c5ac9ed5b08400452cb",
+          "hash": "4c69458e4b0a56dad4e710bcfb859f81c83b537252757bffaacb42116ea1c783",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "4b02a37e8f525e7013a47ec4057963ebdb17422b21587c08ff0407ee73f55981",
+          "hash": "1eb345780e09215187d62717f45a28d89ff220a9c71eab806a0be97eb3cfa88b",
           "path": "site/package.json"
         },
         {
@@ -1736,7 +1736,7 @@
           "path": "site/src/styles/global.css"
         },
         {
-          "hash": "91d1c40e36a52bca68e70c56a1cb516b1eb0c8b79077302e2d76864f77fab5cb",
+          "hash": "71caf1798345e9d6b7330e44bc8963490423706f56d7e7d3833144b9607ef5f5",
           "path": "site/src/styles/starlight-custom.css"
         },
         {
@@ -1782,7 +1782,7 @@
         {
           "entry": "read",
           "entryRule": 1,
-          "hash": "adc1d8d5482000d7aa1da27faf0ff84cab04fd5752384e055bf5961de48c04ca",
+          "hash": "2695d9fdc63c1481d0e4eb3bec9b9defd0ba417ac64b85aed47d741c78eb97ad",
           "names": [
             "app/build.mjs",
             "app/data.js",
@@ -3287,7 +3287,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "6b2d227a62dc509806851eabe5842b053416ca96",
+    "commit": "75c4904cff46c538da0865fa87c727c7281a26dc",
     "tracked": 88
   },
   "landings": [
@@ -3422,6 +3422,18 @@
         }
       ],
       "target": "npm/package.json",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_a11y_static.mjs",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "package-lock.json",
       "writers": []
     },
     {
